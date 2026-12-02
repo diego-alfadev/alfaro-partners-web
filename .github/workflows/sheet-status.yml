@@ -1,0 +1,45 @@
+name: Sheet status (office listings)
+
+on:
+  workflow_dispatch:
+    inputs:
+      write:
+        description: "Write the status into the Sheet column 'Estado / Respuesta web' (false = dry run)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sheet-status
+  cancel-in-progress: false
+
+jobs:
+  status:
+    name: Check listings in the office Sheet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Read Sheet and Drive, report what is missing
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          AP_SHEET_ID: ${{ secrets.AP_SHEET_ID }}
+          WRITE: ${{ inputs.write }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$WRITE" = "true" ]; then
+            bun scripts/sheet-status/run.ts --write
+          else
+            bun scripts/sheet-status/run.ts
+          fi
