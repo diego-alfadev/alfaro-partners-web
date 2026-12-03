@@ -14,6 +14,8 @@
     "build:ionos": "bun scripts/build-ionos.mjs",
     "sheet-status": "bun scripts/sheet-status/run.ts",
     "test:sheet-status": "bun test scripts/sheet-status",
+    "sheet-publish-build": "bun scripts/sheet-status/publish-build.ts",
+    "size-guard": "bun scripts/size-guard.ts",
     "validate:listings": "bun scripts/validate-property-fixture.ts && bun scripts/validate-property-hub.ts && bun scripts/validate-property-intake.ts && bun scripts/validate-property-preview.ts && bun scripts/validate-property-seo.ts"
   },
   "dependencies": {

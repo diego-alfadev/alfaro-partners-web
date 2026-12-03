@@ -1,25 +1,31 @@
-# Sheet status (office self-service, phases 2–3)
+# Sheet status (office self-service, phases 2–4)
 
 The office keeps the inventory in a Google Sheet (tab `Hoja 1`, row 1 = headers, one property per row).
 `scripts/sheet-status/run.ts` reads that Sheet and Google Drive with a service account, decides for every
 property row what is still missing before it could be published, and, only when asked, writes a short
 Spanish status into `Estado / Respuesta web`.
 
-**It publishes nothing.** Photos are prepared by a separate step (below); the site build and IONOS upload are later phases.
+**It publishes nothing.** Photos are prepared by a separate step, and the listing data for the site by the
+publish build (both below); the IONOS upload still uses the reviewed `approved-listings.ts` gate.
 
 ## Columns
 
-Headers are matched after trimming spaces. The run stops (non-zero exit, nothing written) if a required
-header is missing or appears twice.
+Headers are matched after trimming spaces (the real header is ` Link Actempus`, with a leading space). The run
+stops (non-zero exit, nothing written) if a required header is missing, or if any header it reads appears twice.
 
 | Purpose | Headers |
 |---|---|
 | Inventory | `DIRECCIÓN`, `BARRIO`, `VALOR`, `MT2`, `HABITACIONES`, `BAÑOS`, `Link Actempus` |
-| Office controls | `Publicar en web` (checkbox), `Calificación energética`, `Consumo (kWh/m² año)`, `Emisiones (kg CO₂/m² año)`, `Certificado energético (enlace)`, `Carpeta fotos web (enlace)` |
+| Office controls | `Publicar en web` (checkbox), `Disponibilidad`, `Calificación energética`, `Consumo (kWh/m² año)`, `Emisiones (kg CO₂/m² año)`, `Certificado energético (enlace)`, `Carpeta fotos web (enlace)` |
+| Identity | `URL FINAL` |
+| Optional (absent column = no data) | `Planta`, `Ascensor`, `Terraza`, `Garage`, `Trastero`, `Orientacion`, `Porteria`, `Aire acondicionado`, `Calefaccion`, `Contacto` |
 | Output (the only column written) | `Estado / Respuesta web` |
 
-A property row is a row with a non-empty `Link Actempus`. `Disponibilidad` is not required: publication and
-availability are decoupled.
+A property row is a row with a non-empty `Link Actempus`. `Disponibilidad` is required, but publication and
+availability stay decoupled: `Vendido` is shown as sold and never withdraws a page; only the checkbox does.
+
+`DIRECCIÓN` is checked but never published. `IBI`, `COMUNIDAD` and the certificate link are never read into the
+site data.
 
 ## Rules
 
@@ -27,6 +33,8 @@ availability are decoupled.
 |---|---|---|
 | `address` | `DIRECCIÓN` not empty | dirección |
 | `neighborhood` | `BARRIO` not empty | barrio |
+| `neighborhood_unknown` | `BARRIO` is in the barrio table below | barrio no reconocido |
+| `availability` | `Disponibilidad` is Disponible, Reservado or Vendido | disponibilidad |
 | `price` | `VALOR` is a number > 0 | precio |
 | `area` | `MT2` is a number > 0 | metros |
 | `rooms` | `HABITACIONES` is a number ≥ 0 | habitaciones |
@@ -39,7 +47,25 @@ availability are decoupled.
 | `photos_folder` | a Drive folder link (not in the trash) | carpeta de fotos |
 | `photos_folder_no_access` | Drive answers 404/403 for that folder | carpeta de fotos sin acceso |
 | `photos` | at least 5 JPEG/PNG/WebP/HEIC/HEIF images directly inside the folder | fotos (N de 5) |
+| `listing_id` | `URL FINAL` holds a page id, or `Link Actempus` ends in a UUID | Link Actempus válido |
+| `duplicate_id` | no other row resolves to the same id or URL | identificador único (otra fila usa el mismo) |
+| `route_collision` | no authored listing already uses that URL | URL FINAL única (ya la usa otra ficha) |
 
+**Authored listings.** When a row resolves to a listing already written in `src/data/listings` (for example
+`ap-l8v3`), the authored data counts: energy (rating, consumption, emissions) and photos are not required in the
+Sheet if the authored listing has them. The certificate link and `Disponibilidad` are still required. The
+authored page is kept as written; the Sheet row only decides whether it is published.
+
+Barrio table (matched ignoring case, spaces and the dash style):
+
+| `BARRIO` | Neighborhood shown | District |
+|---|---|---|
+| Ibiza | Ibiza | Retiro |
+| Salamanca | Barrio de Salamanca | Salamanca |
+| Salamanca - Lista / Goya / Guindalera | Lista / Goya / Guindalera | Salamanca |
+| Goya - Recoletos | Barrio de Salamanca | Salamanca |
+
+`Goya - Recoletos` names two barrios, so only the district-wide name is certain. Anything else blocks the row.
 Numbers are read unformatted, so a price typed as text (`250.000 €`) counts as missing.
 
 Accepted Drive links: `https://drive.google.com/file/d/<id>/...`, `https://drive.google.com/open?id=<id>`,
@@ -125,3 +151,66 @@ names, Drive ids or links.
 Known limitation: HEIC/HEIF photos are decoded with `heic-decode` (libheif compiled to WebAssembly), which drops
 the photo's colour profile. iPhone photos in Display P3 are read as sRGB and look slightly less saturated than
 on the phone. JPEG, PNG and WebP keep their profile and are converted to sRGB correctly.
+
+## Publish build (phase 4a)
+
+`scripts/sheet-status/publish-build.ts` turns the checked, complete rows into the data the site builds from.
+**It deploys nothing and writes nothing to the Sheet.**
+
+```bash
+GOOGLE_SERVICE_ACCOUNT_FILE=/path/to/key.json AP_SHEET_ID=<sheet id> bun run sheet-publish-build -- --diff-only
+GOOGLE_SERVICE_ACCOUNT_FILE=/path/to/key.json AP_SHEET_ID=<sheet id> AP_SHEET_MEDIA_DIR=.generated/sheet-media \
+  bun run sheet-publish-build
+AP_SHEET_MEDIA_DIR=.generated/sheet-media bun run astro build
+```
+
+| Env var | Meaning |
+|---|---|
+| `GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_SERVICE_ACCOUNT_FILE`, `AP_SHEET_ID` | as above |
+| `AP_SHEET_MEDIA_DIR` | folder for the Sheet photos (`<dir>/<publicId>/foto-a-large.webp` …). Required for a full run and for any site build while the listings file exists. Must not be inside `src/assets` or contain the repository, and must be absent, empty, or hold only `ap-…` folders from a previous run (each run replaces it whole). `.generated/sheet-media` is gitignored. |
+
+What it does:
+
+1. Reads the Sheet and Drive exactly like the status run, with the same rules.
+2. For every checked, complete row that is not an authored listing, produces its photos (phase 3 rules) into a
+   staging folder. A row with fewer than 5 usable photos is dropped (`photos_produced`).
+3. Prints the diff against what production serves today (`approved-listings.ts` ∩ ready authored listings):
+   `publish (new)`, `keep`, `WITHDRAW <id>: <reason>` (or `withdraw: none`), and `authored, not ready` for rows
+   that point at an authored draft.
+4. Swaps the staging folder into `AP_SHEET_MEDIA_DIR` and writes `.generated/sheet-listings.json`
+   (`{ version: 1, listings, authored }`). Any Sheet or Drive error (auth, quota, 5xx, network) stops the run
+   before step 4, so the previous file and photos stay as they were and no empty catalogue is ever written.
+
+`--diff-only` stops after step 3 without downloading photos or writing anything; use it before any cutover to
+confirm `withdraw: none`.
+
+Row to page:
+
+| Page field | Source |
+|---|---|
+| id and URL | the `ap-…` id and route in `URL FINAL` when present, reused exactly; otherwise `ap-` + the first 6 hex characters of sha256(the UUID at the end of `Link Actempus`) and `<barrio>-<district>-madrid-<id>` |
+| place | the barrio table; never the raw cell |
+| price, area, rooms, energy, availability | `VALOR`, `MT2`, `HABITACIONES`, `BAÑOS`, energy columns, `Disponibilidad` |
+| constants | sale, apartment, Madrid, supplier Arctempus, area type unspecified, location precision neighborhood |
+| features | yes-like values (`Sí`, `si`, `x`, checkbox) in Ascensor, Terraza, Garage, Trastero, Porteria, Aire acondicionado, Calefaccion; `Planta` reduced to the floor (`3º D` → `3ª`, door dropped); `Orientacion` only when every word is exterior/interior or a compass point. Anything else is left out. |
+| texts and photo `alt` | templated from those facts; no claims beyond them |
+| photo scene | `circulation` for every photo, so the gallery shows one neutral "Recorrido" label instead of unchecked room names |
+| contact | the Alfaro & Partners team, or a known contact when `Contacto` names one (list in `scripts/sheet-status/listing.ts`) |
+
+The site merges `.generated/sheet-listings.json` when it exists (`src/data/listings/index.ts`): the file is
+shape-checked, authored listings win any id or URL collision, and the photo endpoint serves Sheet photos from
+`AP_SHEET_MEDIA_DIR`. Without the file (CI today) the site builds exactly as before. While the file exists,
+`bun run validate:listings` fails on purpose: the production gate is still `approved-listings.ts` until phase 4b.
+
+## Size guard
+
+```bash
+bun run size-guard          # checks dist/
+bun run size-guard -- out/  # any build folder
+```
+
+Sums every file in the folder (symlinks are not followed), prints the total and the five largest top-level
+entries, and exits 1 above 45 MiB (47,185,920 bytes; IONOS gives 50 MB). In phase 4b it runs in
+`deploy-ionos.yml` right after `bun run build:ionos` and before the artifact upload, so an oversized build fails
+the whole run and nothing reaches IONOS.
+

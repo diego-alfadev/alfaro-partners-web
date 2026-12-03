@@ -201,7 +201,7 @@ function parseArgs(args: string[]): { folder: string; out: string } {
   return { folder, out };
 }
 
-async function resolveReal(path: string): Promise<string> {
+export async function resolveReal(path: string): Promise<string> {
   const missing: string[] = [];
   let current = resolve(path);
   for (;;) {
@@ -216,7 +216,7 @@ async function resolveReal(path: string): Promise<string> {
   }
 }
 
-const isInside = (parent: string, child: string) => {
+export const isInside = (parent: string, child: string) => {
   const rel = relative(parent, child);
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };

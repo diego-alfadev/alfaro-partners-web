@@ -1,12 +1,14 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { generatedListingEntries, generatedAdoptions } from './generated-batch';
-import { appendPreviewEntries } from '../../lib/generated-intake';
+import { SHEET_LISTINGS_FILE, appendPreviewEntries, appendSheetEntries, parseSheetListings, sheetEntry } from '../../lib/generated-intake';
 import { intakeListingEntries } from './intake-batch';
 import { ibizaListing, ibizaListingReleaseReadiness } from './ibiza-ap-k7r2';
 import { ibizaRetiroListing, ibizaRetiroReleaseReadiness } from './ibiza-retiro-ap-l8v3';
 import { canPublishListing, type Listing, type ListingReleaseReadiness } from '../../lib/listings';
 
 /** Static fixtures use the future public projection; release state stays local. */
-const authoredListingEntries: { listing: Listing; readiness: ListingReleaseReadiness; draftNotice: string }[] = [
+export const authoredListingEntries: { listing: Listing; readiness: ListingReleaseReadiness; draftNotice: string }[] = [
   { listing: ibizaListing, readiness: ibizaListingReleaseReadiness,
     draftNotice: 'Borrador local · no publicar · información energética pendiente de verificar' },
   { listing: ibizaRetiroListing, readiness: ibizaRetiroReleaseReadiness,
@@ -14,7 +16,23 @@ const authoredListingEntries: { listing: Listing; readiness: ListingReleaseReadi
   ...intakeListingEntries,
 ];
 
-export const listingEntries = appendPreviewEntries(authoredListingEntries, generatedListingEntries, generatedAdoptions);
+const sheetFile = join(process.cwd(), SHEET_LISTINGS_FILE);
+const sheetListings = existsSync(sheetFile) ? parseSheetListings(JSON.parse(readFileSync(sheetFile, 'utf8'))) : [];
+
+export const listingEntries = appendSheetEntries(
+  appendPreviewEntries(authoredListingEntries, generatedListingEntries, generatedAdoptions),
+  sheetListings.map(sheetEntry),
+);
+
+const sheetListingIds = new Set(listingEntries.filter(({ listing }) => sheetListings.includes(listing)).map(({ listing }) => listing.publicId));
+
+/** Sheet photos live outside the repository (AP_SHEET_MEDIA_DIR); authored ones stay in src/assets/properties. */
+export function listingMediaDirectory(publicId: string): string {
+  if (!sheetListingIds.has(publicId)) return join(process.cwd(), 'src/assets/properties', publicId);
+  const root = process.env.AP_SHEET_MEDIA_DIR?.trim();
+  if (!root) throw new Error(`AP_SHEET_MEDIA_DIR must point at the Sheet photos because ${SHEET_LISTINGS_FILE} exists.`);
+  return join(resolve(root), publicId);
+}
 
 export function visibleListingEntries(includeDrafts: boolean) {
   return listingEntries.filter(({ listing, readiness }) => includeDrafts || canPublishListing(listing, readiness));

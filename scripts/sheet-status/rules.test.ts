@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {
   HEADERS,
   MIN_PHOTOS,
+  OPTIONAL_HEADERS,
   buildHeaderMap,
+  deriveIdentity,
+  resolveBarrio,
   columnLetter,
   evaluateRow,
   parseDriveId,
@@ -17,22 +20,29 @@ const headerRow = [
   'DIRECCIÓN ', 'BARRIO ', 'VALOR', 'MT2', 'HABITACIONES', 'BAÑOS', ' Link Actempus', 'Notas', '',
   'Publicar en web', 'Disponibilidad', 'Calificación energética', 'Consumo (kWh/m² año)',
   'Emisiones (kg CO₂/m² año)', 'Certificado energético (enlace)', 'Carpeta fotos web (enlace)',
-  'Estado / Respuesta web',
+  'Estado / Respuesta web', 'URL FINAL', 'IBI', 'COMUNIDAD', 'Planta', 'Ascensor', 'Terraza', 'Garage',
+  'Trastero', 'Orientacion', 'Porteria', 'Aire acondicionado', 'Calefaccion',
 ];
+
+const UUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
 const FILE_ID = 'aBcDeFgHiJkLmNoPqRsTuVwXyZ012';
 const FOLDER_ID = 'zYxWvUtSrQpOnMlKjIhGfEdCbA987';
 
-function cellsFor(map: HeaderMap, patch: Partial<Record<keyof typeof HEADERS, unknown>> = {}): unknown[] {
-  const base: Partial<Record<keyof typeof HEADERS, unknown>> = {
+type Cells = Partial<Record<keyof typeof HEADERS | keyof typeof OPTIONAL_HEADERS, unknown>>;
+
+function cellsFor(map: HeaderMap, patch: Cells = {}): unknown[] {
+  const base: Cells = {
     address: 'Calle Ficticia 1',
-    neighborhood: 'Barrio Ejemplo',
+    neighborhood: 'Ibiza',
     price: 250000,
     area: 80,
     rooms: 2,
     bathrooms: 1,
-    link: 'https://example.test/ficha/1',
+    link: `https://app.example.test/inmueble/${UUID}/`,
     publish: false,
+    availability: 'Disponible',
+    finalUrl: '',
     energyRating: 'C',
     energyConsumption: 120.5,
     energyEmissions: 25,
@@ -42,7 +52,10 @@ function cellsFor(map: HeaderMap, patch: Partial<Record<keyof typeof HEADERS, un
   };
   const values = { ...base, ...patch };
   const row: unknown[] = [];
-  for (const [key, value] of Object.entries(values)) row[map[key as keyof typeof HEADERS]] = value;
+  for (const [key, value] of Object.entries(values)) {
+    const index = map[key as keyof HeaderMap];
+    if (index !== undefined) row[index] = value;
+  }
   return row;
 }
 
@@ -96,10 +109,93 @@ test('drive links: rejected shapes', () => {
   assert.equal(parseDriveId(`https://drive.google.com/file/d/${FILE_ID}/view`, 'folder'), null);
 });
 
-test('a complete row is publishable and Disponibilidad is not required', () => {
-  const map = buildHeaderMap(headerRow.filter((h) => h !== 'Disponibilidad'));
+test('a complete row is publishable', () => {
+  const map = buildHeaderMap(headerRow);
   const fields = readRow(cellsFor(map), map);
   assert.deepEqual(evaluateRow(fields, okDrive).missing, []);
+});
+
+test('Disponibilidad and URL FINAL are required headers; feature columns and Contacto are optional', () => {
+  assert.throws(() => buildHeaderMap(headerRow.filter((h) => h !== 'Disponibilidad')), /Disponibilidad/);
+  assert.throws(() => buildHeaderMap(headerRow.filter((h) => h !== 'URL FINAL')), /URL FINAL/);
+  const map = buildHeaderMap(headerRow.filter((h) => h !== 'Planta' && h !== 'Ascensor'));
+  assert.equal(map.floor, undefined);
+  assert.equal(map.contact, undefined);
+  assert.equal(buildHeaderMap([...headerRow, ' Contacto ']).contact, headerRow.length);
+  assert.throws(() => buildHeaderMap([...headerRow, 'Planta']), /Planta/);
+  assert.deepEqual(evaluateRow(readRow(cellsFor(map), map), okDrive).missing, []);
+});
+
+test('availability: blank or unknown is missing; Disponible, Reservado and Vendido are valid', () => {
+  const map = buildHeaderMap(headerRow);
+  for (const value of ['', undefined, 'Pendiente', 'OK']) {
+    const missing = evaluateRow(readRow(cellsFor(map, { availability: value }), map), okDrive).missing;
+    assert.deepEqual(missing.map((m) => [m.code, m.label]), [['availability', 'disponibilidad']], String(value));
+  }
+  for (const [value, expected] of [['Disponible', 'available'], [' reservado ', 'reserved'], ['VENDIDO', 'sold']]) {
+    const fields = readRow(cellsFor(map, { availability: value }), map);
+    assert.equal(fields.availability, expected);
+    assert.deepEqual(evaluateRow(fields, okDrive).missing, []);
+  }
+});
+
+test('barrio table: known values resolve, unknown ones block', () => {
+  assert.deepEqual(resolveBarrio('Ibiza'), { neighborhood: 'Ibiza', district: 'Retiro' });
+  assert.deepEqual(resolveBarrio(' ibiza '), { neighborhood: 'Ibiza', district: 'Retiro' });
+  assert.deepEqual(resolveBarrio('Salamanca'), { neighborhood: 'Barrio de Salamanca', district: 'Salamanca' });
+  assert.deepEqual(resolveBarrio('Salamanca - Lista'), { neighborhood: 'Lista', district: 'Salamanca' });
+  assert.deepEqual(resolveBarrio('salamanca-goya'), { neighborhood: 'Goya', district: 'Salamanca' });
+  assert.deepEqual(resolveBarrio('Salamanca – Guindalera'), { neighborhood: 'Guindalera', district: 'Salamanca' });
+  assert.deepEqual(resolveBarrio('Goya - Recoletos'), { neighborhood: 'Barrio de Salamanca', district: 'Salamanca' });
+  assert.equal(resolveBarrio('Chamberí'), null);
+  const map = buildHeaderMap(headerRow);
+  const missing = evaluateRow(readRow(cellsFor(map, { neighborhood: 'Chamberí' }), map), okDrive).missing;
+  assert.deepEqual(missing.map((m) => [m.code, m.label]), [['neighborhood_unknown', 'barrio no reconocido']]);
+});
+
+test('identity: URL FINAL id and route are reused exactly', () => {
+  const map = buildHeaderMap(headerRow);
+  const fields = readRow(cellsFor(map, {
+    finalUrl: 'https://www.alfaropartners.es/inmuebles/ibiza-retiro-madrid-ap-l8v3/',
+    neighborhood: 'Salamanca - Lista',
+  }), map);
+  assert.deepEqual(deriveIdentity(fields), { publicId: 'ap-l8v3', routeKey: 'ibiza-retiro-madrid-ap-l8v3' });
+  const six = readRow(cellsFor(map, { finalUrl: 'https://x.test/inmuebles/lista-salamanca-madrid-ap-1a2b3c' }), map);
+  assert.deepEqual(deriveIdentity(six), { publicId: 'ap-1a2b3c', routeKey: 'lista-salamanca-madrid-ap-1a2b3c' });
+});
+
+test('identity: without URL FINAL the id is ap- plus 6 hex of sha256(UUID)', () => {
+  const map = buildHeaderMap(headerRow);
+  const ibiza = deriveIdentity(readRow(cellsFor(map), map));
+  assert.deepEqual(ibiza, { publicId: 'ap-c812e1', routeKey: 'ibiza-retiro-madrid-ap-c812e1' });
+  const upper = deriveIdentity(readRow(cellsFor(map, { link: `https://app.example.test/x/${UUID.toUpperCase()}?tab=1` }), map));
+  assert.equal(upper?.publicId, 'ap-c812e1');
+  const salamanca = deriveIdentity(readRow(cellsFor(map, { neighborhood: 'Salamanca' }), map));
+  assert.equal(salamanca?.routeKey, 'barrio-de-salamanca-madrid-ap-c812e1');
+  const lista = deriveIdentity(readRow(cellsFor(map, { neighborhood: 'Salamanca - Lista' }), map));
+  assert.equal(lista?.routeKey, 'lista-salamanca-madrid-ap-c812e1');
+  for (const finalUrl of ['https://x.test/inmuebles/ibiza/', 'pendiente', 'https://x.test/pre/ibiza-ap-l8v3/']) {
+    assert.equal(deriveIdentity(readRow(cellsFor(map, { finalUrl }), map))?.publicId, 'ap-c812e1', finalUrl);
+  }
+});
+
+test('identity: a link without a UUID and no URL FINAL blocks the row', () => {
+  const map = buildHeaderMap(headerRow);
+  const fields = readRow(cellsFor(map, { link: 'https://www.example.test/ficha/1' }), map);
+  assert.equal(deriveIdentity(fields), null);
+  assert.deepEqual(evaluateRow(fields, okDrive).missing.map((m) => [m.code, m.label]), [['listing_id', 'Link Actempus válido']]);
+  const fixed = readRow(cellsFor(map, { link: 'https://www.example.test/ficha/1', finalUrl: 'https://x.test/inmuebles/ibiza-retiro-madrid-ap-l8v3/' }), map);
+  assert.deepEqual(evaluateRow(fixed, okDrive).missing, []);
+});
+
+test('authored coverage waives energy and photos, never the certificate', () => {
+  const map = buildHeaderMap(headerRow);
+  const fields = readRow(cellsFor(map, {
+    energyRating: '', energyConsumption: '', energyEmissions: '', certificate: '', photosFolder: '',
+  }), map);
+  const drive: DriveFacts = { certificate: 'missing', photosFolder: 'missing', imageCount: 0 };
+  assert.deepEqual(evaluateRow(fields, drive, { energy: true, photos: true }).missing.map((m) => m.code), ['certificate']);
+  assert.deepEqual(evaluateRow(fields, drive, { energy: true }).missing.map((m) => m.code), ['certificate', 'photos_folder']);
 });
 
 test('each missing field reports its code and Spanish label', () => {
@@ -107,6 +203,7 @@ test('each missing field reports its code and Spanish label', () => {
   const cases: [Partial<Record<keyof typeof HEADERS, unknown>>, string, string][] = [
     [{ address: '  ' }, 'address', 'dirección'],
     [{ neighborhood: undefined }, 'neighborhood', 'barrio'],
+    [{ price: '1.359.00€' }, 'price', 'precio'],
     [{ price: 0 }, 'price', 'precio'],
     [{ price: '250.000 €' }, 'price', 'precio'],
     [{ area: -1 }, 'area', 'metros'],

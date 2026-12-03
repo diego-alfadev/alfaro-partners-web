@@ -1,5 +1,7 @@
+import { authoredListingEntries } from '../../src/data/listings';
 import { ConfigError, Google, HttpError, NetworkError, getAccessToken, loadConfig } from './google';
-import { HeaderError, buildHeaderMap, columnLetter, evaluateRow, readRow, statusText, type DriveFacts } from './rules';
+import { authoredIndex, planRows } from './plan';
+import { HeaderError, buildHeaderMap, columnLetter, statusText } from './rules';
 
 const SHEET = "'Hoja 1'";
 
@@ -30,15 +32,7 @@ async function main(args: string[]): Promise<number> {
   const planned: Planned[] = [];
   let publishable = 0;
   let checked = 0;
-  for (let i = 1; i < rows.length; i++) {
-    const fields = readRow(rows[i] ?? [], map);
-    if (!fields.link) continue;
-    const certificate = fields.certificateId ? await google.fileAccess(fields.certificateId, 'file') : 'missing';
-    const photosFolder = fields.photosFolderId ? await google.fileAccess(fields.photosFolderId, 'folder') : 'missing';
-    const imageCount = photosFolder === 'ok' && fields.photosFolderId ? await google.countImages(fields.photosFolderId) : 0;
-    const drive: DriveFacts = { certificate, photosFolder, imageCount };
-    const { missing } = evaluateRow(fields, drive);
-    const row = i + 1;
+  for (const { row, fields, missing } of await planRows(rows, map, google, authoredIndex(authoredListingEntries))) {
     if (missing.length === 0) publishable++;
     if (fields.checked) checked++;
     const state = missing.length ? `missing ${missing.map((m) => m.code).join(',')}` : 'ready';
