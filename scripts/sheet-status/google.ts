@@ -6,6 +6,8 @@ export const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.
 const SHEETS_URL = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DRIVE_URL = 'https://www.googleapis.com/drive/v3/files';
 const TIMEOUT_MS = 30_000;
+// A 50 MB photo at ~1 MB/s still fits; anything slower is treated as a network failure.
+const DOWNLOAD_TIMEOUT_MS = 120_000;
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const FILE_DENIED = new Set(['forbidden', 'insufficientFilePermissions', 'domainPolicy', 'appNotAuthorizedToFile']);
 const IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
@@ -18,10 +20,24 @@ export class HttpError extends Error {
   }
 }
 
+export class FileUnavailableError extends Error {
+  constructor(readonly operation: string, readonly status: number, readonly reason: string) {
+    super(`${operation} failed with HTTP ${status}${reason ? ` (${reason})` : ''}`);
+  }
+}
+
 export class NetworkError extends Error {
   constructor(readonly operation: string, readonly timedOut: boolean) {
     super(`${operation} failed: ${timedOut ? 'timeout' : 'network error'}`);
   }
+}
+
+export interface DriveImage {
+  id: string;
+  name: string;
+  mimeType: string;
+  md5Checksum?: string;
+  size?: number;
 }
 
 export interface ServiceAccount {
@@ -79,12 +95,16 @@ export function buildJwt(account: ServiceAccount, nowSeconds: number): string {
   return `${header}.${payload}.${signer.sign(account.private_key).toString('base64url')}`;
 }
 
-async function call(operation: string, url: string, init: RequestInit = {}): Promise<Response> {
+const networkError = (operation: string, error: unknown) => {
+  const name = (error as { name?: string })?.name;
+  return new NetworkError(operation, name === 'TimeoutError' || name === 'AbortError');
+};
+
+async function call(operation: string, url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<Response> {
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
-    const name = (error as { name?: string })?.name;
-    throw new NetworkError(operation, name === 'TimeoutError' || name === 'AbortError');
+    throw networkError(operation, error);
   }
 }
 
@@ -164,25 +184,59 @@ export class Google {
     return isFolder === (expect === 'folder') ? 'ok' : 'missing';
   }
 
-  async countImages(folderId: string): Promise<number> {
-    let count = 0;
+  async listImages(folderId: string): Promise<DriveImage[]> {
+    const images: DriveImage[] = [];
     let pageToken = '';
     do {
       const params = new URLSearchParams({
         q: `'${folderId}' in parents and trashed=false`,
-        fields: 'nextPageToken,files(mimeType)',
+        fields: 'nextPageToken,files(id,name,mimeType,md5Checksum,size)',
         pageSize: '1000',
         supportsAllDrives: 'true',
         includeItemsFromAllDrives: 'true',
       });
       if (pageToken) params.set('pageToken', pageToken);
-      const page = await json<{ nextPageToken?: string; files?: { mimeType?: string }[] }>(
+      const page = await json<{ nextPageToken?: string; files?: Partial<Record<keyof DriveImage, string>>[] }>(
         'drive listing',
         await call('drive listing', `${DRIVE_URL}?${params}`, { headers: this.headers() }),
       );
-      count += (page.files ?? []).filter((f) => IMAGE_MIMES.has(f.mimeType ?? '')).length;
+      for (const file of page.files ?? []) {
+        if (!file.id || !IMAGE_MIMES.has(file.mimeType ?? '')) continue;
+        const image: DriveImage = { id: file.id, name: file.name ?? '', mimeType: file.mimeType! };
+        if (file.md5Checksum) image.md5Checksum = file.md5Checksum;
+        const size = Number(file.size);
+        if (file.size !== undefined && Number.isFinite(size)) image.size = size;
+        images.push(image);
+      }
       pageToken = page.nextPageToken ?? '';
     } while (pageToken);
-    return count;
+    return images;
+  }
+
+  async countImages(folderId: string): Promise<number> {
+    return (await this.listImages(folderId)).length;
+  }
+
+  async download(fileId: string): Promise<Uint8Array> {
+    const operation = 'drive download';
+    const params = new URLSearchParams({ alt: 'media', supportsAllDrives: 'true' });
+    const response = await call(
+      operation,
+      `${DRIVE_URL}/${encodeURIComponent(fileId)}?${params}`,
+      { headers: this.headers() },
+      DOWNLOAD_TIMEOUT_MS,
+    );
+    if (response.status === 404) throw new FileUnavailableError(operation, 404, await errorReason(response));
+    if (response.status === 403) {
+      const reason = await errorReason(response);
+      if (FILE_DENIED.has(reason)) throw new FileUnavailableError(operation, 403, reason);
+      throw new HttpError(operation, 403, reason);
+    }
+    if (!response.ok) throw new HttpError(operation, response.status, await errorReason(response));
+    try {
+      return new Uint8Array(await response.arrayBuffer());
+    } catch (error) {
+      throw networkError(operation, error);
+    }
   }
 }

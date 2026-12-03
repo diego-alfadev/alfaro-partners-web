@@ -1,11 +1,11 @@
-# Sheet status (office self-service, phase 2)
+# Sheet status (office self-service, phases 2–3)
 
 The office keeps the inventory in a Google Sheet (tab `Hoja 1`, row 1 = headers, one property per row).
 `scripts/sheet-status/run.ts` reads that Sheet and Google Drive with a service account, decides for every
 property row what is still missing before it could be published, and, only when asked, writes a short
 Spanish status into `Estado / Respuesta web`.
 
-**It publishes nothing.** The site build, photos and IONOS upload are later phases.
+**It publishes nothing.** Photos are prepared by a separate step (below); the site build and IONOS upload are later phases.
 
 ## Columns
 
@@ -83,3 +83,45 @@ Add `-- --write` only when you mean to change the Sheet.
 
 Actions → **Sheet status (office listings)** → Run workflow. Leave `write` unticked for a dry run; tick it to
 write the statuses. The workflow has no schedule and installs no dependencies (Node built-ins only).
+
+## Photos from Drive (phase 3)
+
+`scripts/sheet-status/photos.ts` turns a listing's Drive photo folder into the web photos. It writes WebP files
+into an output folder and returns an in-memory manifest for the publish step. **It publishes nothing** and does
+not touch `src/assets`.
+
+What the office controls, through the folder alone:
+
+| Rule | Behaviour |
+|---|---|
+| Which files count | JPEG, PNG, WebP, HEIC and HEIF directly inside the folder, not in the trash (the same rule as the "fotos (N de 5)" check). Subfolders are ignored. |
+| Cover | The file whose name starts with `principal` (any capitalisation, e.g. `Principal salón.jpg`). If there are several, the first by name. With none, the first file by name. |
+| Order | By file name, numbers read as numbers: `IMG_2` comes before `IMG_10`. |
+| Limit | At most 15 photos, counted with the cover first. Files after the 15th are ignored. |
+| Too large | Files above 50 MB are skipped, without replacing them with the 16th. |
+| Skipped files | A file the service account cannot open, or that is not a readable image, is skipped; the remaining photos keep their order. |
+
+Each photo becomes `foto-a` … `foto-o` by position (never the Drive name, which can contain the address), in two
+sizes: `foto-x-large.webp` (longest side 1800 px) and `foto-x-compact.webp` (longest side 800 px), never enlarged, so a
+portrait photo is never heavier than a landscape one. Rotation from
+the camera is applied, the colours are converted to sRGB and all metadata (EXIF, GPS, XMP) is removed. WebP
+quality 72.
+
+Whether there are enough photos to publish (5) is decided by the rules above, not here: the step only reports
+how many it produced and how many it skipped, by reason (`no_access`, `decode_failed`, `too_large`).
+
+Run it locally against one folder (the same credentials as above; `AP_SHEET_ID` must be set even though the
+Sheet is not read). The output folder must not exist yet or be empty, and must be outside `src/assets`,
+because `scripts/optimize_media.py` would adopt files placed there:
+
+```bash
+GOOGLE_SERVICE_ACCOUNT_FILE=/path/to/key.json AP_SHEET_ID=<sheet id> \
+  bun scripts/sheet-status/photos.ts --folder <Drive folder link or id> --out /tmp/ap-photos
+```
+
+The output lists counts, where the cover came from, and the size of every produced file. It never prints file
+names, Drive ids or links.
+
+Known limitation: HEIC/HEIF photos are decoded with `heic-decode` (libheif compiled to WebAssembly), which drops
+the photo's colour profile. iPhone photos in Display P3 are read as sRGB and look slightly less saturated than
+on the phone. JPEG, PNG and WebP keep their profile and are converted to sRGB correctly.
