@@ -1,0 +1,30 @@
+# Request a website update from Sheets
+
+**Local source only. Nothing here installs a trigger or grants permission to publish.** The office marks **Publicar en web** on individual rows, then checks **Actualizar web** once on the separate **Actualización web** tab. Leave it checked. The private script checks every five minutes and resets the box before sending one request for the whole catalogue. A second trigger also requests an update nightly during the 03:00 hour in Madrid, even without a manual request.
+
+| Actualización web · B2 (UTC) | What to do |
+| --- | --- |
+| Solicitud enviada | GitHub accepted the request. This does **not** confirm publication. Wait for the workflow and check **Estado / Respuesta web** and **URL FINAL** on each row. |
+| Envío sin confirmar | If this persists, ask the owner to check Actions and Apps Script executions before retrying. The script does not automatically retry the same request. |
+| Box stays checked | Check both triggers, permissions, the control and [runtime quotas](https://developers.google.com/apps-script/guides/services/quotas). |
+
+## Owner setup — only after separate cutover approval
+
+1. Confirm the office workflow is on `main`, the current listing passes all requirements, the dry run has **zero withdrawals**, and repository variable `AP_OFFICE_ENABLED=true` is authorized and active. Every request asks for a real deployment.
+2. Append a new dedicated **Actualización web** tab (never overwrite an existing control panel) to the same workbook. Set A1 to **Actualizar web**, A2 to a default unchecked checkbox (no formula), B1 to **Última solicitud (UTC)**, and reserve B2 for this script. Protect the tab except A2; restrict workbook edits to trusted operators. Do not move or rename the control. A missing or invalid control blocks both triggers.
+3. Create a **private standalone** Apps Script project under one owner, outside shared folders. Copy [Office.gs](../scripts/office-trigger/Office.gs) only. Never bind it to the workbook or share the project. [Bound scripts inherit editor access](https://developers.google.com/apps-script/guides/collaborating); [standalone edit triggers need viewer access](https://developers.google.com/apps-script/guides/triggers/installable#restrictions). Polling avoids either grant. It sees checkbox state, not the editor's identity.
+4. In that private project's **Script Properties**, set `AP_SHEET_ID` (workbook ID), `AP_CONTROL_GID` (numeric tab ID), and `AP_DISPATCH_TOKEN` (expiring fine-grained token limited to this repository, **Actions: write**). Never put values in source, the Sheet or logs. [Script Properties are shared with script users](https://developers.google.com/apps-script/reference/properties/properties-service). Rotate before expiry.
+5. Run **installOfficeTriggers** once as owner, grant the required permissions and verify both clock triggers. Installation does not send a request. If partial, remove only **pollOfficeRequest** and **nightlyOfficeUpdate** before reinstalling.
+
+Both paths call [workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) on `deploy-ionos.yml`, `main`, standard deployment. The Sheet supplies no URL or payload. To stop these requests, remove both triggers, revoke the token and clear its property. Check Actions separately for pending runs; this does not stop push deployments.
+
+## Optional drawing button
+
+For a clickable **Actualizar web** drawing, put only [Button.gs](../scripts/office-trigger/Button.gs)
+in the workbook-bound script, then assign the drawing the function `actualizarWeb` without parentheses.
+It sets exactly the same checkbox as a manual click. It cannot dispatch on its own. Never place
+the private script or any settings in the workbook. The checkbox remains available without the button.
+
+## Verification
+
+Run `bun test scripts/office-trigger` offline. The mocks do not verify Google authorization, clock delivery, production rollout or writeback. After separate approval, check one manual request and the first nightly run against Actions and the resulting row statuses.
