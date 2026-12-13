@@ -46,13 +46,13 @@ function withOfficeControl_(run) {
 function runOfficeUpdate_(nightly) {
   withOfficeControl_(({ box, requested, token, status }) => {
     if (!nightly && !requested) return;
-    const time = new Date().toISOString();
+    const time = Utilities.formatDate(new Date(), 'Europe/Madrid', 'dd/MM/yyyy HH:mm');
     // Consume first: an ambiguous network failure must not replay every five minutes.
     if (requested) box.setValue(false);
-    status.setValue(time + ' · Envío sin confirmar. Consulta al responsable antes de repetir.');
+    status.setValue(time + ' · No se ha podido confirmar el envío. Avisa al responsable técnico antes de repetir.');
     SpreadsheetApp.flush();
     dispatchOfficeUpdate_(token);
-    status.setValue(time + ' · Solicitud enviada. Comprueba «Estado / Respuesta web» en cada ficha.');
+    status.setValue(time + ' · Solicitud enviada. En unos 15 minutos verás aquí abajo el resultado con una hora nueva.');
     SpreadsheetApp.flush();
   });
 }

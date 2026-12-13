@@ -38,6 +38,7 @@ function office({ checked = false, formula = '', code = 200, config = {}, busy =
         releaseLock() { calls.push('unlock'); },
       }),
     },
+    Utilities: { formatDate: (_date, zone, format) => zone === 'Europe/Madrid' && format === 'dd/MM/yyyy HH:mm' && '13/12/2026 21:30' },
     UrlFetchApp: { fetch },
     ScriptApp: {
       getProjectTriggers: () => schedules.map(({ name }) => ({ getHandlerFunction: () => name })),
@@ -93,7 +94,7 @@ test('idle ticks do not write or dispatch; manual and nightly use the same fixed
     headers: { Authorization: 'Bearer test-only', 'X-GitHub-Api-Version': '2026-03-10' },
   });
   expect(JSON.parse(options.payload)).toEqual({ ref: 'main', inputs: { deploy: 'true', operation: 'standard' } });
-  expect(manual.status).toHaveBeenLastCalledWith(expect.stringContaining('Solicitud enviada'));
+  expect(manual.status).toHaveBeenLastCalledWith(expect.stringMatching(/^13\/12\/2026 21:30 · Solicitud enviada/));
   expect(manual.calls.indexOf(false)).toBeGreaterThanOrEqual(0);
   expect(manual.calls.indexOf(false)).toBeLessThan(manual.calls.indexOf('flush'));
   expect(manual.calls.indexOf('flush')).toBeLessThan(manual.calls.indexOf('post'));
@@ -119,7 +120,7 @@ test('uncertain, rejected and redirected requests leave no retry or private erro
     expect(app.calls.at(-1)).toBe('unlock');
     app.pollOfficeRequest();
     expect(app.fetch).toHaveBeenCalledTimes(1);
-    expect(app.status).toHaveBeenLastCalledWith(expect.stringContaining('sin confirmar'));
+    expect(app.status).toHaveBeenLastCalledWith(expect.stringContaining('No se ha podido confirmar'));
     expect(JSON.stringify(app.calls)).not.toMatch(/test-only|private response|Solicitud enviada/);
   }
 });
