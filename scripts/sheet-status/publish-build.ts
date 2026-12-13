@@ -110,7 +110,12 @@ export async function publishBuild(options: BuildOptions): Promise<{ diff: Catal
     const diff = diffCatalogue(live, [...built.map(({ plan }) => plan), ...selected.authored], plans);
     for (const line of formatDiff(diff)) log(line);
 
-    const payload = { version: 1, listings: built.map(({ listing }) => listing), authored: selected.authored.map((p) => p.identity!.publicId) };
+    const payload = {
+      version: 1,
+      listings: built.map(({ listing }) => listing),
+      authored: selected.authored.map((p) => p.identity!.publicId),
+      authoredAvailability: Object.fromEntries(selected.authored.map(p => [p.identity!.publicId, p.fields.availability])),
+    };
     parseSheetListings(payload);
     await mkdir(dirname(outFile), { recursive: true });
     await writeFile(tmpFile, `${JSON.stringify(payload, null, 2)}\n`);

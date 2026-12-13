@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ListingImage, ListingMediaSource } from '../src/lib/listings';
 import { ibizaListing, ibizaListingReleaseReadiness } from '../src/data/listings/ibiza-ap-k7r2';
 import { canPublishListing, listingImages } from '../src/lib/listings';
-import { listingEntries, visibleListingEntries } from '../src/data/listings';
+import { listingEntries, listingMediaDirectory, sheetListingIds, sheetPublicationIds, visibleListingEntries } from '../src/data/listings';
 import { ibizaRetiroListing, ibizaRetiroReleaseReadiness } from '../src/data/listings/ibiza-retiro-ap-l8v3';
 import { approvedListings } from './approved-listings';
 
@@ -40,7 +40,7 @@ function checkSource(source: ListingMediaSource) {
   assert.match(source.url, /^\/(?:inmuebles\/media\/[a-z0-9/-]+|images\/[a-z0-9/-]+)\.webp$/);
   assert.ok(source.width > 0 && source.height > 0);
   const filePath = source.url.startsWith('/inmuebles/media/')
-    ? join(root, 'src/assets/properties', source.url.split('/').slice(-2).join('/'))
+    ? join(listingMediaDirectory(source.url.split('/').at(-2)!), source.url.split('/').at(-1)!)
     : join(root, 'public', source.url);
   assert.ok(existsSync(filePath), `Missing ${source.url}`);
   const bytes = readFileSync(filePath);
@@ -64,7 +64,8 @@ console.log(`Validated ${ibizaListing.routeKey}: ${ibizaListing.media.gallery.le
 
 assert.equal(new Set(listingEntries.map(({ listing }) => listing.publicId)).size, listingEntries.length);
 assert.equal(new Set(listingEntries.map(({ listing }) => listing.routeKey)).size, listingEntries.length);
-assert.deepEqual(visibleListingEntries(false).map(({ listing }) => listing.publicId).sort(), [...approvedListings].sort());
+const expectedIds = sheetPublicationIds ?? approvedListings;
+assert.deepEqual(visibleListingEntries(false).map(({ listing }) => listing.publicId).sort(), [...expectedIds].sort());
 assert.equal(visibleListingEntries(true).length, listingEntries.length);
 assert.equal(ibizaRetiroListing.publicId, 'ap-l8v3');
 assert.equal(ibizaRetiroListing.routeKey, 'ibiza-retiro-madrid-ap-l8v3');
@@ -89,17 +90,23 @@ assert.equal(ibizaRetiroListing.media.gallery.length, 13);
 for (const { listing, readiness } of listingEntries) {
   assert.match(listing.publicId, /^ap-[a-z0-9]{4,}$/);
   assert.equal(listing.location.precision, 'neighborhood');
-  assert.equal(canPublishListing(listing, readiness), approvedListings.includes(listing.publicId), listing.publicId);
+  assert.equal(canPublishListing(listing, readiness), expectedIds.includes(listing.publicId), listing.publicId);
   assert.equal(listing.media.film, null);
   assert.equal(listing.media.dossier, null);
   const expected = new Set(listingImages(listing).flatMap((photo) => [photo.large.url, photo.compact.url])
     .map((url) => url.split('/').at(-1)!));
-  const files = readdirSync(join(root, 'src/assets/properties', listing.publicId));
+  const files = readdirSync(listingMediaDirectory(listing.publicId));
   assert.deepEqual(new Set(files), expected, `Media directory differs for ${listing.publicId}`);
   for (const photo of listingImages(listing)) {
     for (const source of [photo.large, photo.compact]) assert.ok(source.url.startsWith(`/inmuebles/media/${listing.publicId}/`));
     checkImage(photo);
   }
-  assert.ok(listing.media.gallery.includes(listing.media.hero));
-  console.log(`Registry validated ${listing.publicId}: ${listing.media.gallery.length} images, independent draft.`);
+  if (sheetListingIds.has(listing.publicId)) {
+    // JSON does not retain object identity; both variants must match the gallery.
+    assert.deepEqual(listing.media.gallery.find((photo) => photo.large.url === listing.media.hero.large.url), listing.media.hero);
+  } else {
+    assert.ok(listing.media.gallery.includes(listing.media.hero));
+  }
+  if (!sheetPublicationIds) console.log(`Registry validated ${listing.publicId}: ${listing.media.gallery.length} images, independent draft.`);
 }
+if (sheetPublicationIds) console.log(`Registry validated: ${listingEntries.length} entries, ${expectedIds.length} selected.`);

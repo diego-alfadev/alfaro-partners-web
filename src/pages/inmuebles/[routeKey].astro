@@ -133,7 +133,6 @@ const seoSchema = isDraft ? undefined : listingSchema(listing, pageUrl, homeUrl,
             <div><dt>Baños</dt><dd>{listing.rooms.bathrooms}</dd></div>
             <div><dt>Zona</dt><dd>{listing.location.neighborhood} · {listing.location.district}</dd></div>
           </dl>
-          {listing.area.measurement === 'unspecified' && <p class="property-hero__qualification">Tipo de superficie por verificar antes de publicar.</p>}
           <div class="property-hero__actions" data-cta-location="property-hero">
             <a class="property-action property-action--primary" href={visitHref}>Solicitar visita privada <span aria-hidden="true">↗</span></a>
             {tour
@@ -172,7 +171,6 @@ const seoSchema = isDraft ? undefined : listingSchema(listing, pageUrl, homeUrl,
             <div class="property-details__area">
               <dt>Superficie</dt>
               <dd><strong>{listing.area.squareMeters}</strong><span>{areaUnit}</span></dd>
-              {listing.area.measurement === 'unspecified' && <p>Tipo de superficie por confirmar.</p>}
             </div>
             <div><dt>Dormitorios</dt><dd>{listing.rooms.bedrooms}</dd></div>
             <div><dt>Baños</dt><dd>{listing.rooms.bathrooms}</dd></div>

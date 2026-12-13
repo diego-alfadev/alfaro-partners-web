@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { appendPreviewEntries, appendPreviewTours, appendSheetEntries, parseSheetListings, sheetEntry } from './generated-intake';
+import { appendPreviewEntries, appendPreviewTours, appendSheetEntries, parseSheetListings, sheetCatalogue, sheetEntry } from './generated-intake';
 import { canPublishListing, type Listing } from './listings';
 import type { TourScript } from './guided-tour';
 
@@ -127,4 +127,66 @@ test('an invalid Sheet file fails closed', () => {
   outside.media.hero = sheetPhoto('ap-1a2b3c', 'foto-z');
   bad.push({ version: 1, listings: [outside] });
   for (const raw of bad) expect(() => parseSheetListings(raw)).toThrow();
+});
+
+const readyEntry = (id: string) => sheetEntry(sheetListing(id) as unknown as Listing);
+const publication = { version: 1, listings: [sheetListing()], authored: ['ap-1234'] };
+
+test('only selected, ready entries reach pages and media, without mutating preview or authored facts', () => {
+  const selected = readyEntry('ap-1234');
+  const omitted = readyEntry('ap-5678');
+  const draft = entry('ap-9876');
+  const input = JSON.parse(JSON.stringify({ ...publication, authoredAvailability: { 'ap-1234': 'reserved' } }));
+  const { entries, generatedIds, publicationIds } = sheetCatalogue(input, [selected, omitted, draft], []);
+  expect(entries.map(({ listing }) => listing.publicId)).toEqual(['ap-1234', 'ap-5678', 'ap-9876', 'ap-1a2b3c']);
+  expect(entries.filter(({ listing, readiness }) => canPublishListing(listing, readiness))
+    .map(({ listing }) => [listing.publicId, listing.availability])).toEqual([['ap-1234', 'reserved'], ['ap-1a2b3c', 'sold']]);
+  expect(publicationIds).toEqual(['ap-1234', 'ap-1a2b3c']);
+  expect(generatedIds).toEqual(new Set(['ap-1a2b3c']));
+  expect(sheetCatalogue(publication, [selected], []).entries[0]).toBe(selected);
+  expect(selected.listing.availability).toBe('sold');
+  expect(omitted.readiness.ready).toBe(true);
+  expect(entries.at(-1)!.listing.media.gallery).toContainEqual(entries.at(-1)!.listing.media.hero);
+});
+
+test('an explicit empty selection never falls back to ready authored entries', () => {
+  const { entries } = sheetCatalogue({ version: 1, listings: [], authored: [] }, [readyEntry('ap-1234')], []);
+  expect(entries.some(({ listing, readiness }) => canPublishListing(listing, readiness))).toBe(false);
+});
+
+test('the handoff cannot promote drafts, override readiness, invent identities or silently drop collisions', () => {
+  const ready = readyEntry('ap-1234');
+  const legacy = readyEntry('ap-5678');
+  const draft = entry('ap-9876');
+  const invalid = [
+    { version: 1, listings: [] },
+    { ...publication, authored: ['ap-1234', 'ap-1234'] },
+    { ...publication, authored: ['ap-5678'] },
+    { ...publication, authored: ['ap-9876'] },
+    { ...publication, authored: ['ap-9999'] },
+    { ...publication, listings: [sheetListing('ap-1234')] },
+    { ...publication, listings: [sheetListing('ap-5678')] },
+    { ...publication, listings: [sheetListing('ap-9876')] },
+    { ...publication, authoredAvailability: { 'ap-1234': 'unconfirmed' } },
+    { ...publication, authoredAvailability: { 'ap-5678': 'sold' } },
+    { ...publication, authoredAvailability: {} },
+  ];
+  for (const raw of invalid) expect(() => sheetCatalogue(raw, [ready, draft], [legacy])).toThrow();
+  const blocked = { ...ready, readiness: { ready: true, blockers: ['Pending'] } };
+  expect(() => sheetCatalogue(publication, [blocked], [])).toThrow();
+  expect(() => sheetCatalogue(publication, [ready, ready], [])).toThrow();
+});
+
+test('generated rows need complete energy indicators, distinct photos and exact media URLs', () => {
+  const original = sheetListing();
+  const duplicate = sheetListing();
+  duplicate.media.gallery[4] = duplicate.media.gallery[0]!;
+  const unexpected = sheetListing();
+  unexpected.media.gallery[1]!.compact.url = '/inmuebles/media/ap-1a2b3c/other/foto-b-compact.webp';
+  const alteredHero = sheetListing();
+  alteredHero.media.hero = { ...alteredHero.media.hero!, compact: sheetPhoto('ap-1a2b3c', 'foto-z').compact };
+  for (const listing of [duplicate, unexpected, alteredHero,
+    { ...original, energy: { rating: 'A' } },
+    { ...original, media: { ...original.media, gallery: original.media.gallery.slice(0, 4) } },
+  ]) expect(() => parseSheetListings({ version: 1, listings: [listing], authored: [] })).toThrow();
 });

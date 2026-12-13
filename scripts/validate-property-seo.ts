@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { ibizaListing } from '../src/data/listings/ibiza-ap-k7r2';
-import { listingEntries } from '../src/data/listings';
+import { listingEntries, sheetListingIds } from '../src/data/listings';
 import { listingMetadata, listingSchema, offerAvailability } from '../src/lib/listing-seo';
 
 assert.equal(listingMetadata(ibizaListing).title, 'Piso en venta en Ibiza, Retiro, Madrid | Alfaro & Partners');
@@ -27,7 +27,10 @@ assert.equal(listingMetadata({ ...ibizaListing, location: { ...ibizaListing.loca
 console.log('Property SEO variants passed: sale/rent, all availability states, linked identities, energy omission, public title.');
 
 for (const { listing } of listingEntries) {
-  assert.equal(listingMetadata(listing).title, 'Piso en venta en Ibiza, Retiro, Madrid | Alfaro & Partners');
+  const place = sheetListingIds.has(listing.publicId)
+    ? [...new Set([listing.location.neighborhood, listing.location.district, listing.location.city])].join(', ')
+    : 'Ibiza, Retiro, Madrid';
+  assert.equal(listingMetadata(listing).title, `Piso en venta en ${place} | Alfaro & Partners`);
   assert.doesNotMatch(JSON.stringify(listingMetadata(listing)), /lope|rueda|men[eé]ndez|pelayo/i);
   for (const transaction of ['sale', 'rent'] as const) {
     for (const availability of ['available', 'reserved', 'sold', 'unconfirmed'] as const) {
@@ -44,4 +47,4 @@ for (const { listing } of listingEntries) {
     }
   }
 }
-console.log('Both independent property SEO identities and variants passed.');
+console.log(sheetListingIds.size ? 'All property SEO identities and variants passed.' : 'Both independent property SEO identities and variants passed.');

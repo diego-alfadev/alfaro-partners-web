@@ -165,3 +165,18 @@ test('refuses a media folder that holds anything but listing folders, before rea
     await assert.rejects(publishBuild({ source: src, media: join(dir, 'file'), outFile: join(dir, 'x.json'), authored, approved: [] }), /AP_SHEET_MEDIA_DIR/);
   });
 });
+
+test('the office can mark an existing authored listing sold without withdrawing it', async () => {
+  await withTemp(async (dir) => {
+    const outFile = join(dir, 'listings.json');
+    const src = source([headers, row(0, {
+      'URL FINAL': 'https://alfaropartners.es/inmuebles/ibiza-retiro-madrid-ap-l8v3/',
+      Disponibilidad: 'Vendido',
+    })]);
+    const output = await publishBuild({
+      source: src, media: join(dir, 'media'), outFile, authored, approved: ['ap-l8v3'], log: () => {},
+    });
+    assert.equal(output.diff.withdraw.length, 0);
+    assert.deepEqual(JSON.parse(await readFile(outFile, 'utf8')).authoredAvailability, { 'ap-l8v3': 'sold' });
+  });
+});

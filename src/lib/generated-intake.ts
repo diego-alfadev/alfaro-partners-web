@@ -1,4 +1,5 @@
-import { listingImages, type Listing, type ListingReleaseReadiness } from './listings';
+import { isDeepStrictEqual } from 'node:util';
+import { canPublishListing, listingImages, type Listing, type ListingReleaseReadiness } from './listings';
 import type { TourScript } from './guided-tour';
 import { validateReviewIssues, type ReviewIssue } from './review-issues';
 
@@ -76,7 +77,10 @@ const LISTING_KEYS = new Set(['publicId', 'routeKey', 'supplier', 'propertyType'
 const LOCATION_KEYS = new Set(['displayName', 'neighborhood', 'district', 'city', 'precision']);
 const SHEET_PUBLIC_ID = /^ap-[a-z0-9]{4,6}$/;
 const SHEET_ROUTE_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const SHEET_MEDIA_FILE = /^[a-z-]+-(?:large|compact)\.webp$/;
+const SHEET_IMAGE_NAME = /^[a-z-]+$/;
+const validAvailability = (value: unknown) =>
+  value === 'available' || value === 'reserved' || value === 'sold';
+const validIndicator = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -104,23 +108,32 @@ export function parseSheetListings(raw: unknown): Listing[] {
     if (!isRecord(location) || Object.keys(location).some((key) => !LOCATION_KEYS.has(key)) || location.precision !== 'neighborhood') {
       fail(`${publicId} has an invalid location`);
     }
-    if (!['available', 'reserved', 'sold'].includes(availability as string)) fail(`${publicId} has an invalid availability`);
-    if (!isRecord(energy) || !['A', 'B', 'C', 'D', 'E', 'F', 'G'].includes(energy.rating as string)) fail(`${publicId} has no energy rating`);
-    if (!isRecord(price) || typeof price.amount !== 'number' || !(price.amount > 0)) fail(`${publicId} has no price`);
-    const gallery = isRecord(media) && Array.isArray(media.gallery) ? media.gallery as unknown[] : [];
-    const urlOk = (source: unknown) => isRecord(source) && typeof source.url === 'string'
-      && source.url.startsWith(`/inmuebles/media/${publicId}/`) && SHEET_MEDIA_FILE.test(source.url.split('/').at(-1)!);
-    const imageOk = (image: unknown) => isRecord(image) && urlOk(image.large) && urlOk(image.compact);
-    if (gallery.length === 0 || !gallery.every(imageOk)) fail(`${publicId} has invalid photos`);
-    const hero = (media as Record<string, unknown>).hero;
-    if (!imageOk(hero) || !gallery.some((image) => (image as ListingImageLike).large.url === (hero as ListingImageLike).large.url)) {
-      fail(`${publicId} has a cover outside its gallery`);
+    if (!validAvailability(availability)) fail(`${publicId} has an invalid availability`);
+    if (!isRecord(energy) || !['A', 'B', 'C', 'D', 'E', 'F', 'G'].includes(energy.rating as string)
+      || !validIndicator(energy.consumptionKwhPerSquareMeterYear) || !validIndicator(energy.emissionsKgPerSquareMeterYear)) {
+      fail('incomplete energy data');
     }
+    if (!isRecord(price) || !validIndicator(price.amount) || price.amount === 0) fail('invalid price');
+    if (!isRecord(media) || !Array.isArray(media.gallery) || media.reportImages !== undefined) return fail('invalid media');
+    const gallery: unknown[] = media.gallery;
+    if (gallery.length < 5 || gallery.length > 15) fail('invalid photo count');
+    const photos = new Set<string>();
+    for (const image of gallery) {
+      if (!isRecord(image) || typeof image.id !== 'string' || !SHEET_IMAGE_NAME.test(image.id) || photos.has(image.id)) {
+        return fail('invalid or duplicate photo');
+      }
+      photos.add(image.id);
+      for (const variant of ['large', 'compact']) {
+        const source = image[variant];
+        if (!isRecord(source) || source.url !== `/inmuebles/media/${publicId}/${image.id}-${variant}.webp`) {
+          fail('invalid media URL');
+        }
+      }
+    }
+    if (!gallery.some((image) => isDeepStrictEqual(image, media.hero))) fail('cover outside gallery');
   }
   return raw.listings as Listing[];
 }
-
-type ListingImageLike = { large: { url: string } };
 
 export function sheetEntry(listing: Listing): Entry {
   return { listing, readiness: { ready: true, blockers: [] }, draftNotice: 'Ficha generada desde la hoja de la oficina.' };
@@ -132,4 +145,43 @@ export function appendSheetEntries<E extends Entry>(entries: E[], sheet: E[]): E
   const ids = new Set(entries.map(({ listing }) => listing.publicId));
   const routes = new Set(entries.map(({ listing }) => listing.routeKey));
   return [...entries, ...sheet.filter(({ listing }) => !ids.has(listing.publicId) && !routes.has(listing.routeKey))];
+}
+
+/** Apply the Sheet choice to readiness itself: even direct media lookups see withdrawals. */
+export function sheetCatalogue(raw: unknown, preview: Entry[], intake: Entry[]) {
+  const generated = parseSheetListings(raw);
+  if (!isRecord(raw) || !Array.isArray(raw.authored)) throw new Error('Missing Sheet authored selection.');
+  const authored = new Set<string>(raw.authored);
+  if (authored.size !== raw.authored.length) throw new Error('Duplicate Sheet authored selection.');
+  const availability = raw.authoredAvailability;
+  if (availability !== undefined && (!isRecord(availability) || Object.keys(availability).length !== authored.size
+    || Object.entries(availability).some(([id, value]) => !authored.has(id) || !validAvailability(value)))) {
+    throw new Error('Invalid Sheet authored availability.');
+  }
+
+  // Reserve even the legacy identities that were never eligible for PRE.
+  const legacyIds = new Set(intake.map(({ listing }) => listing.publicId));
+  const legacyRoutes = new Set(intake.map(({ listing }) => listing.routeKey));
+  for (const id of authored) {
+    const matches = preview.filter(({ listing }) => listing.publicId === id);
+    if (legacyIds.has(id) || matches.length !== 1 || !canPublishListing(matches[0]!.listing, matches[0]!.readiness)) {
+      throw new Error('Selected authored listing is missing, ambiguous or blocked.');
+    }
+  }
+  const gated = preview.map((entry): Entry => {
+    const { listing, readiness } = entry;
+    if (authored.has(listing.publicId)) {
+      if (!isRecord(availability)) return entry;
+      return { ...entry, listing: { ...listing, availability: availability[listing.publicId] as Listing['availability'] } };
+    }
+    if (!canPublishListing(listing, readiness)) return entry;
+    return { ...entry, readiness: { ready: false, blockers: ['Not selected for publication.'] } };
+  });
+  const entries = appendSheetEntries(gated, generated.map(sheetEntry));
+  if (entries.length !== preview.length + generated.length
+    || generated.some(({ publicId, routeKey }) => legacyIds.has(publicId) || legacyRoutes.has(routeKey))) {
+    throw new Error('Generated listing collides with an existing identity.');
+  }
+  const generatedIds = new Set(generated.map(({ publicId }) => publicId));
+  return { entries, generatedIds, publicationIds: [...authored, ...generatedIds] };
 }
