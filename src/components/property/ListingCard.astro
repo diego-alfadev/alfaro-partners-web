@@ -1,6 +1,6 @@
 ---
 import { Icon } from 'astro-icon/components';
-import type { Listing } from '../../lib/listings';
+import { marketNotice, squareMeters, type Listing } from '../../lib/listings';
 import { factsOf } from '../../lib/listing-search';
 
 interface Props {
@@ -21,6 +21,7 @@ const { hero } = listing.media;
 const price = new Intl.NumberFormat('es-ES', {
   style: 'currency', currency: listing.price.currency, maximumFractionDigits: 0,
 }).format(listing.price.amount);
+const tag = isDraft ? 'Vista previa' : marketNotice(listing.availability);
 const areaUnit = listing.area.measurement === 'usable' ? ' útiles' : listing.area.measurement === 'built' ? ' construidos' : '';
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
 const zone = `${listing.location.neighborhood} · ${listing.location.district}`;
@@ -48,7 +49,7 @@ const zone = `${listing.location.neighborhood} · ${listing.location.district}`;
         decoding="async"
       />
     </picture>
-    {isDraft && <span class="listing-card__tag">Vista previa</span>}
+    {tag && <span class="listing-card__tag">{tag}</span>}
   </div>
   <div class="listing-card__body">
     <Heading class="listing-card__title">
@@ -59,7 +60,7 @@ const zone = `${listing.location.neighborhood} · ${listing.location.district}`;
     <div class="listing-card__foot">
       <p class="listing-card__price">{price}</p>
       <p class="listing-card__facts">
-        {listing.area.squareMeters} m²{areaUnit} <span aria-hidden="true">·</span> {count(listing.rooms.bedrooms, 'dormitorio', 'dormitorios')} <span aria-hidden="true">·</span> {count(listing.rooms.bathrooms, 'baño', 'baños')}
+        {squareMeters(listing.area.squareMeters)}{areaUnit} <span aria-hidden="true">·</span> {count(listing.rooms.bedrooms, 'dormitorio', 'dormitorios')} <span aria-hidden="true">·</span> {count(listing.rooms.bathrooms, 'baño', 'baños')}
       </p>
       <span class="listing-card__go" aria-hidden="true"><Icon name="lucide:arrow-up-right" width="18" height="18" /></span>
     </div>

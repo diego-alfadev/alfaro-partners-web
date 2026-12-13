@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { canPublishListing, factsFrom, withFacts } from '../../lib/listings';
+import { canPublishListing, factsFrom, marketNotice, withFacts, zonePage } from '../../lib/listings';
 import { authoredListingEntries } from './index';
 import { ibizaRetiroCopy, ibizaRetiroListing } from './ibiza-retiro-ap-l8v3';
 
@@ -29,4 +29,11 @@ test('every authored listing the Sheet can publish derives its numbers from the 
   const ready = authoredListingEntries.filter(({ listing, readiness }) => canPublishListing(listing, readiness));
   expect(ready.map(({ listing }) => listing.publicId)).toEqual(['ap-l8v3']);
   for (const entry of ready) expect(entry.copy).toBeFunction();
+});
+
+test('only a listing that is gone carries a notice, and each one links to its own area', () => {
+  expect((['available', 'reserved', 'sold', 'unconfirmed'] as const).map(marketNotice)).toEqual([null, 'Reservada', 'Vendida', null]);
+  const at = (neighborhood: string, district: string) => zonePage({ ...ibizaRetiroListing.location, neighborhood, district });
+  expect([at('Ibiza', 'Retiro'), at('Jerónimos', 'Retiro'), at('Goya', 'Salamanca'), at('Trafalgar', 'Chamberí')])
+    .toEqual(['zonas/ibiza/', 'zonas/retiro/', 'zonas/barrio-de-salamanca/', null]);
 });
