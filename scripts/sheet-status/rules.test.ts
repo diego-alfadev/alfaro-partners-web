@@ -210,15 +210,19 @@ test('authored coverage waives energy and photos, never the certificate', () => 
 test('a blank cell is asked for; a wrong one says how to write it', () => {
   const map = buildHeaderMap(headerRow);
   const number = 'solo el número, sin puntos ni símbolos';
+  const odd = 'esa cifra no parece correcta';
   const cases: [Partial<Record<keyof typeof HEADERS, unknown>>, string, string][] = [
     [{ address: '  ' }, 'address', 'dirección'],
     [{ neighborhood: undefined }, 'neighborhood', 'barrio'],
     [{ price: '' }, 'price', 'precio'],
     [{ price: '1.359.00€' }, 'price', `precio (${number})`],
-    [{ price: 0 }, 'price', `precio (${number})`],
-    [{ area: -1 }, 'area', `metros (${number})`],
+    [{ price: 0 }, 'price', `precio (${odd})`],
+    [{ price: 1359 }, 'price', `precio (${odd})`],
+    [{ price: 1e21 }, 'price', `precio (${odd})`],
+    [{ area: -1 }, 'area', `metros (${odd})`],
+    [{ rooms: 1.5 }, 'rooms', `habitaciones (${odd})`],
     [{ rooms: '' }, 'rooms', 'habitaciones'],
-    [{ bathrooms: 0 }, 'bathrooms', `baños (${number})`],
+    [{ bathrooms: 0 }, 'bathrooms', `baños (${odd})`],
     [{ energyRating: 'H' }, 'energy_rating', 'calificación energética (una letra de la A a la G)'],
     [{ energyRating: '' }, 'energy_rating', 'calificación energética'],
     [{ energyConsumption: '' }, 'energy_consumption', 'consumo'],

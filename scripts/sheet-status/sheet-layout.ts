@@ -1,6 +1,6 @@
 import { ConfigError, Google, HttpError, NetworkError, getAccessToken, loadConfig, type SheetLayout } from './google';
 import { SHEET } from './publish-build';
-import { ENERGY_RATINGS, HEADERS, HeaderError, buildHeaderMap } from './rules';
+import { ENERGY_RATINGS, HEADERS, HeaderError, RANGES, buildHeaderMap } from './rules';
 
 const MAIN = 'Hoja 1';
 export const CONTROL = 'Actualización web';
@@ -121,11 +121,12 @@ export function planLayout(sheets: SheetLayout[], headerRow: unknown[]): { reque
   const validate = (header: string, condition: object, inputMessage: string) => requests.push({ setDataValidation: {
     range: { ...column(header), startRowIndex: 1, endRowIndex }, rule: { condition, inputMessage, strict: false, showCustomUi: true },
   } });
-  const positive = { type: 'NUMBER_GREATER', values: [{ userEnteredValue: '0' }] };
-  for (const header of [HEADERS.price, HEADERS.area, HEADERS.bathrooms]) validate(header, positive, 'Solo el número, sin puntos ni símbolos.');
-  validate(HEADERS.rooms, { type: 'NUMBER_GREATER_THAN_EQ', values: [{ userEnteredValue: '0' }] }, 'Solo el número. Un estudio es 0.');
+  for (const field of ['price', 'area', 'rooms', 'bathrooms', 'energyConsumption', 'energyEmissions'] as const) {
+    validate(HEADERS[field], { type: 'NUMBER_BETWEEN', values: RANGES[field].map((value) => ({ userEnteredValue: String(value) })) },
+      field === 'rooms' ? 'Solo el número. Un estudio es 0.' : 'Solo el número, sin puntos ni símbolos.');
+  }
   validate(HEADERS.energyRating, { type: 'ONE_OF_LIST', values: ENERGY_RATINGS.map((userEnteredValue) => ({ userEnteredValue })) }, 'Una letra de la A a la G.');
-  summary.push('warn (without rejecting) when price, area, rooms, bathrooms or rating are not valid');
+  summary.push('warn (without rejecting) when a number or the energy rating is not valid');
 
   const protect = (range: object, description: string, sheet: SheetLayout | undefined, unprotectedRanges?: object[]) => {
     if (sheet?.protectedRanges?.some((existing) => existing.description === description)) return;

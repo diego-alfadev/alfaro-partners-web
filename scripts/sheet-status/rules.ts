@@ -243,10 +243,15 @@ export function readRow(cells: unknown[], map: HeaderMap): RowFields {
   };
 }
 
-const atLeast = (value: unknown, min: number, strict = false) =>
-  typeof value === 'number' && Number.isFinite(value) && (strict ? value > min : value >= min);
+/** Wide enough for any real listing; outside it there is a missing or an extra zero. */
+export const RANGES = {
+  price: [10_000, 100_000_000], area: [10, 10_000], rooms: [0, 50], bathrooms: [1, 50], energyConsumption: [0, 5_000], energyEmissions: [0, 5_000],
+} as const;
+const WHOLE = new Set(['rooms', 'bathrooms']);
+const fits = (key: keyof typeof RANGES, value: unknown) => typeof value === 'number' && value >= RANGES[key][0] && value <= RANGES[key][1]
+  && (!WHOLE.has(key) || Number.isInteger(value));
 
-const NUMBER = 'solo el número, sin puntos ni símbolos';
+const hintFor = (value: unknown) => (typeof value === 'number' ? 'esa cifra no parece correcta' : 'solo el número, sin puntos ni símbolos');
 
 export function evaluateRow(fields: RowFields, drive: DriveFacts, covered: Covered = {}): { missing: Missing[] } {
   const missing: Missing[] = [];
@@ -258,15 +263,15 @@ export function evaluateRow(fields: RowFields, drive: DriveFacts, covered: Cover
   need(fields.place !== null, fields.neighborhood ? 'neighborhood_unknown' : 'neighborhood', 'barrio', fields.neighborhood,
     'no está en la lista de la web');
   need(fields.availability !== null, 'availability', 'disponibilidad', fields.availabilityText, 'Disponible, Reservado o Vendido');
-  need(atLeast(fields.price, 0, true), 'price', 'precio', fields.price, NUMBER);
-  need(atLeast(fields.area, 0, true), 'area', 'metros', fields.area, NUMBER);
-  need(atLeast(fields.rooms, 0), 'rooms', 'habitaciones', fields.rooms, NUMBER);
-  need(atLeast(fields.bathrooms, 1), 'bathrooms', 'baños', fields.bathrooms, NUMBER);
+  need(fits('price', fields.price), 'price', 'precio', fields.price, hintFor(fields.price));
+  need(fits('area', fields.area), 'area', 'metros', fields.area, hintFor(fields.area));
+  need(fits('rooms', fields.rooms), 'rooms', 'habitaciones', fields.rooms, hintFor(fields.rooms));
+  need(fits('bathrooms', fields.bathrooms), 'bathrooms', 'baños', fields.bathrooms, hintFor(fields.bathrooms));
   const energyGiven = [fields.energyRating, fields.energyConsumption, fields.energyEmissions].some((value) => text(value) !== '');
   if (!covered.energy || energyGiven) {
     need(ENERGY_RATINGS.includes(fields.energyRating), 'energy_rating', 'calificación energética', fields.energyRating, 'una letra de la A a la G');
-    need(atLeast(fields.energyConsumption, 0), 'energy_consumption', 'consumo', fields.energyConsumption, NUMBER);
-    need(atLeast(fields.energyEmissions, 0), 'energy_emissions', 'emisiones', fields.energyEmissions, NUMBER);
+    need(fits('energyConsumption', fields.energyConsumption), 'energy_consumption', 'consumo', fields.energyConsumption, hintFor(fields.energyConsumption));
+    need(fits('energyEmissions', fields.energyEmissions), 'energy_emissions', 'emisiones', fields.energyEmissions, hintFor(fields.energyEmissions));
   }
 
   const certificate = fields.certificateId ? drive.certificate : 'missing';

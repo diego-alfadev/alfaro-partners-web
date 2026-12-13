@@ -19,7 +19,7 @@ stops (non-zero exit, nothing written) if a required header is missing, or if an
 | Office controls | `Publicar en web` (checkbox), `Disponibilidad`, `Calificación energética`, `Consumo (kWh/m² año)`, `Emisiones (kg CO₂/m² año)`, `Certificado energético (enlace)`, `Carpeta fotos web (enlace)` |
 | Identity | `URL FINAL` |
 | Optional (absent column = no data) | `Planta`, `Ascensor`, `Terraza`, `Garage`, `Trastero`, `Orientacion`, `Porteria`, `Aire acondicionado`, `Calefaccion`, `Contacto` |
-| Output (the only column written) | `Estado / Respuesta web` |
+| Output | `Estado / Respuesta web`; the office pipeline also fills a blank `URL FINAL` once |
 
 A property row is a row with an address, a `Link Actempus`, a `URL FINAL` or a ticked box. `Disponibilidad` is required, but publication and
 availability stay decoupled: `Vendido` is shown as sold and never withdraws a page; only the checkbox does.
@@ -36,9 +36,9 @@ A blank cell is answered with **Falta: …**; a wrong one with **Revisa: …** a
 | `address` | `DIRECCIÓN` not empty |
 | `neighborhood`, `neighborhood_unknown` | `BARRIO` is in the barrio table below |
 | `availability` | `Disponibilidad` is Disponible, Reservado or Vendido |
-| `price`, `area` | `VALOR` and `MT2` are numbers > 0 |
-| `rooms`, `bathrooms` | `HABITACIONES` is a number ≥ 0, `BAÑOS` a number ≥ 1 |
-| `energy_rating`, `energy_consumption`, `energy_emissions` | A–G and two numbers ≥ 0 |
+| `price`, `area` | `VALOR` between 10,000 and 100,000,000, `MT2` between 10 and 10,000 |
+| `rooms`, `bathrooms` | whole numbers, `HABITACIONES` from 0 and `BAÑOS` from 1, up to 50 |
+| `energy_rating`, `energy_consumption`, `energy_emissions` | A–G and two numbers between 0 and 5,000 |
 | `certificate`, `certificate_no_access` | a Drive file link the service account can open (not a folder, not in the trash) |
 | `photos_folder`, `photos_folder_no_access` | a Drive folder link the service account can open |
 | `photos`, `photos_produced` | at least 5 JPEG/PNG/WebP/HEIC/HEIF images directly inside the folder, and 5 that can be decoded |

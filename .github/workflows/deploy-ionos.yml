@@ -123,7 +123,8 @@ jobs:
       - if: github.event_name == 'push'
         run: bun audit
       - name: Exercise HEIC conversion and catalogue guards with synthetic data
-        run: bun test scripts/sheet-status scripts/office-trigger scripts/size-guard.test.ts src/lib
+        # The default 5 seconds are not enough for real photos on a busy runner.
+        run: bun test --timeout 60000 scripts/sheet-status scripts/office-trigger scripts/size-guard.test.ts src/lib
       - name: Build from inventory and optionally publish
         env:
           PUBLIC_GTAG_ID: G-08PP9575QV

@@ -5,7 +5,8 @@ import { SITE } from './plan';
 export interface LiveSite {
   /** Null when the site does not say what it publishes, which is only expected before the first office run. */
   catalogue(): Promise<unknown>;
-  file(path: string): Promise<Uint8Array>;
+  /** Null when the file is gone; anything else that is not the file stops the run. */
+  file(path: string): Promise<Uint8Array | null>;
 }
 
 async function get(path: string): Promise<Response> {
@@ -25,6 +26,7 @@ export const liveSite: LiveSite = {
   },
   async file(path) {
     const response = await get(path);
+    if (response.status === 404) return null;
     if (response.status !== 200) throw new HttpError('live site read', response.status, '');
     return new Uint8Array(await response.arrayBuffer());
   },

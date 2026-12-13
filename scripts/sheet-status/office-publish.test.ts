@@ -68,8 +68,7 @@ async function office(rows: unknown[][], body: (w: World) => Promise<void>) {
     site: {
       async catalogue() { return w.site.has('/inmuebles/publicadas.json') ? w.record() : null; },
       async file(path) {
-        if (!w.site.has(path)) throw new HttpError('live site read', 404, '');
-        return w.site.get(path)!;
+        return w.site.get(path) ?? null;
       },
     },
     async build() {
@@ -93,7 +92,10 @@ async function office(rows: unknown[][], body: (w: World) => Promise<void>) {
       for (const file of await readdir(dist, { recursive: true, withFileTypes: true })) {
         if (file.isFile()) next.set(join(file.parentPath, file.name).slice(dist.length), await readFile(join(file.parentPath, file.name)));
       }
+      const record = w.site.has('/inmuebles/publicadas.json') ? w.record() : null;
+      const live = record && [...record.authored, ...record.listings.map(({ publicId }) => publicId)];
       for (const route of w.pages()) {
+        if (live && !live.some((id) => route.endsWith(`-${id}`))) continue;
         if (!next.has(`/inmuebles/${route}/index.html`) && !withdrawals.includes(route)) throw new WithdrawalRefused();
       }
       w.site = next;
@@ -172,7 +174,7 @@ test('a published row in conflict keeps its page and photos byte for byte while 
     w.site.set(cover, await sharp({ create: { width, height, channels: 3, background: 'red' } }).webp().toBuffer());
     const before = photos();
     assert.equal(before.length, 10);
-    w.set(2, { price: 1, certificate: '' });
+    w.set(2, { price: 300000, certificate: '' });
     w.set(3, { publish: true });
     await w.run();
     assert.deepEqual(photos(), before);
@@ -318,13 +320,52 @@ test('answers lost after a good upload are completed by the next run', async () 
   });
 });
 
-test('a page left by an interrupted upload does not block later runs', async () => {
-  await office([ibizaRow()], async (w) => {
+test('a page left by an interrupted upload does not block later runs, with or without its row', async () => {
+  for (const left of [[row({ certificate: '' })], []]) {
+    await office([ibizaRow()], async (w) => {
+      await w.run();
+      w.rows.push(...left);
+      w.site.set(`/inmuebles/${SALE}/index.html`, Buffer.from('unfinished'));
+      await w.run();
+      assert.deepEqual(w.pages(), [IBIZA]);
+    });
+  }
+});
+
+test('a photo lost or cut short on the server leaves that page with the rest and does not stop the others', async () => {
+  for (const damage of [
+    (w: World, path: string) => w.site.delete(path),
+    (w: World, path: string) => w.site.set(path, w.site.get(path)!.slice(0, -20)),
+    (w: World, path: string) => w.site.set(path, Buffer.from('<html>')),
+  ]) {
+    await office([ibizaRow(), row(), otherRow()], async (w) => {
+      const { listImages } = w.options.source;
+      w.options.source.listImages = async (folder) => [...await listImages(folder), { id: '6', name: 'z.heic', mimeType: 'image/heic' }];
+      await w.run();
+      damage(w, '/inmuebles/media/ap-6316e0/foto-a-large.webp');
+      w.set(2, { certificate: '' });
+      w.set(3, { price: 777000 });
+      await w.run();
+      const [held] = w.record().listings.filter(({ publicId }) => publicId === 'ap-6316e0') as any[];
+      assert.deepEqual([held.media.gallery.length, held.media.hero.id], [5, 'foto-b']);
+      assert.equal(w.record().listings.find(({ publicId }) => publicId === 'ap-c812e1')!.price.amount, 777000);
+      damage(w, '/inmuebles/media/ap-6316e0/foto-b-compact.webp');
+      await assert.rejects(w.run());
+      assert.deepEqual(w.pages(), [SALE, OTHER, IBIZA], 'too few photos left: nothing is removed');
+    });
+  }
+});
+
+test('if the record of what is live is lost, no page is withdrawn', async () => {
+  await office([ibizaRow(), row()], async (w) => {
     await w.run();
-    w.rows.push(row({ certificate: '' }));
-    w.site.set(`/inmuebles/${SALE}/index.html`, Buffer.from('unfinished'));
+    w.site.delete('/inmuebles/publicadas.json');
+    w.set(2, { publish: false });
+    await assert.rejects(w.run(), WithdrawalRefused);
+    assert.deepEqual([w.pages(), w.withdrawals], [[SALE, IBIZA], []]);
+    w.set(2, { publish: true });
     await w.run();
-    assert.deepEqual(w.pages(), [IBIZA]);
+    assert.equal(w.status(2), 'Publicada.');
   });
 });
 

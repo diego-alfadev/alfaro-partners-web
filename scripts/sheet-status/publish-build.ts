@@ -60,20 +60,38 @@ async function liveCatalogue({ site, authored, baseline }: BuildOptions): Promis
   return { live: { listings: [], authored: [...baseline], authoredFacts: facts }, firstRun: true };
 }
 
-const photoFiles = (listing: Listing) => listing.media.gallery.flatMap(({ large, compact }) => [large, compact]);
+/** An interrupted upload can leave a photo cut short, which still opens: its declared length gives it away. */
+async function isIntact(bytes: Uint8Array, { width, height }: { width: number; height: number }): Promise<boolean> {
+  const buffer = Buffer.from(bytes);
+  if (buffer.length < 12 || buffer.readUInt32LE(4) + 8 !== buffer.length) return false;
+  const found = await sharp(buffer).metadata().catch(() => null);
+  return found?.format === 'webp' && found.width === width && found.height === height;
+}
 
-/** A row in conflict keeps its last good page, so its photos come back from the site itself, byte for byte. */
-async function recoverPhotos(site: LiveSite, listing: Listing, out: string): Promise<number> {
+/**
+ * A row in conflict keeps its last good page, so its photos come back from the site itself, byte for byte.
+ * A photo the server lost is left out while enough remain: it must not stop the other rows.
+ */
+async function recover(site: LiveSite, listing: Listing, out: string): Promise<{ listing: Listing; bytes: number }> {
   await mkdir(out);
   let total = 0;
-  for (const { url, width, height } of photoFiles(listing)) {
-    const bytes = await site.file(url);
-    const found = await sharp(bytes).metadata();
-    if (found.format !== 'webp' || found.width !== width || found.height !== height) throw new Error('A published photo could not be recovered.');
-    await writeFile(join(out, basename(url)), bytes);
-    total += bytes.length;
+  const gallery: Listing['media']['gallery'] = [];
+  for (const photo of listing.media.gallery) {
+    const files = [];
+    for (const variant of [photo.large, photo.compact]) {
+      const bytes = await site.file(variant.url);
+      if (bytes && await isIntact(bytes, variant)) files.push({ name: basename(variant.url), bytes });
+    }
+    if (files.length < 2) continue;
+    for (const { name, bytes } of files) {
+      await writeFile(join(out, name), bytes);
+      total += bytes.length;
+    }
+    gallery.push(photo);
   }
-  return total;
+  if (gallery.length < MIN_PHOTOS) throw new Error('The photos of a published listing are no longer on the site.');
+  const hero = gallery.some(({ id }) => id === listing.media.hero.id) ? listing.media.hero : gallery[0]!;
+  return { listing: { ...listing, media: { ...listing.media, hero, gallery } }, bytes: total };
 }
 
 /** Null when the photos or the data of this row cannot make a page; the reason is added to the row. */
@@ -127,7 +145,7 @@ export async function publishBuild(options: BuildOptions): Promise<Build> {
       const decision = decide(plans, live, firstRun);
       for (const id of decision.held) {
         const listing = published.listings.find(({ publicId }) => publicId === id);
-        if (listing && !heldListings.has(id)) heldListings.set(id, { listing, bytes: await recoverPhotos(site, listing, join(staging, id)) });
+        if (listing && !heldListings.has(id)) heldListings.set(id, await recover(site, listing, join(staging, id)));
       }
       return decision;
     };

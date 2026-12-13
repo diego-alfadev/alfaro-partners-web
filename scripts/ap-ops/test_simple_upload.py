@@ -148,6 +148,22 @@ class SimpleUploadTest(unittest.TestCase):
         self.assertEqual((code,result['pruned']),(0,1))
         self.assertTrue(self.written[-1].endswith('inmuebles/publicadas.json'))
 
+    def test_office_clears_what_an_interrupted_run_left_but_never_a_recorded_page(self):
+        self.listing('inmuebles/index.html','inmuebles/keep-ap-123456/index.html','inmuebles/publicadas.json')
+        self.remote('inmuebles/unfinished-ap-aaaaaa/index.html','inmuebles/live-ap-l8v3/index.html','inmuebles/sale-ap-bbbbbb/index.html',
+                    'inmuebles/publicadas.json')
+        record=json.dumps({'authored':['ap-l8v3'],'listings':[{'publicId':'ap-bbbbbb'}]}).encode()
+        for withdrawn,refused in (('live-ap-l8v3','sale-ap-bbbbbb'),('sale-ap-bbbbbb','live-ap-l8v3')):
+            self.s.files['/web/inmuebles/publicadas.json']=record
+            code,result,_=self.run_cli(options=['--office','--withdraw',withdrawn])
+            self.assertEqual((code,result['file']),(3,f'inmuebles/{refused}/index.html'))
+        code,result,_=self.run_cli(options=['--office','--withdraw','live-ap-l8v3','--withdraw','sale-ap-bbbbbb'])
+        self.assertEqual((code,result['pruned']),(0,3))
+        self.s.files['/web/inmuebles/publicadas.json']=record[:20]
+        self.remote('inmuebles/other-ap-cccccc/index.html')
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase']),(1,'catalogue-check'))
+
     def test_build_without_catalogue_prunes_nothing(self):
         self.remote('inmuebles/index.html','inmuebles/old-ap-2/index.html')
         code,result,_=self.run_cli()

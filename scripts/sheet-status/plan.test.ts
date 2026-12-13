@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ibizaListing } from '../../src/data/listings/ibiza-ap-k7r2';
 import { ibizaRetiroListing } from '../../src/data/listings/ibiza-retiro-ap-l8v3';
-import { IBIZA, LINKS, OTHER, SALE, header, ibizaRow, row } from './office-fixtures';
+import { IBIZA, SALE, header, ibizaRow, row } from './office-fixtures';
 import { decide, pageUrl, planRows, type AuthoredInfo, type DriveLookup, type Outcome } from './plan';
 import { buildHeaderMap } from './rules';
 
@@ -63,13 +63,6 @@ test('the first run never withdraws, and the site is never left without listings
   assert.deepEqual([[...last.outcomes.values()], last.held, last.withdrawals, last.keepsLast], [['held'], ['ap-l8v3'], [], true]);
   const both = decide(await plan([ibizaRow({ publish: false }), row()], LIVE), LIVE, false);
   assert.deepEqual([[...both.outcomes.values()], both.withdrawals], [['withdraw', 'publish'], [IBIZA]]);
-});
-
-test('pages left behind by an interrupted run may be removed once the site records what it publishes', async () => {
-  const live = new Map([['ap-l8v3', IBIZA]]);
-  const plans = await plan([ibizaRow(), row({ price: '' }), row({ link: LINKS[0], publish: false, finalUrl: pageUrl(OTHER) })], live);
-  assert.deepEqual(decide(plans, live, false).withdrawals, [SALE, OTHER]);
-  assert.deepEqual(decide(plans, live, true).withdrawals, [OTHER], 'without that record only an explicit request counts');
 });
 
 test('an authored listing keeps its photos and its verified energy, not its certificate', async () => {

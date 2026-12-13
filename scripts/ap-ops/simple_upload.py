@@ -102,18 +102,35 @@ def prune(files, sftp, root, log=print):
     return removed
 
 
+def recorded(sftp, root):
+    """Ids the site says it publishes, or None before it first says so."""
+    try:
+        sftp.lstat(posixpath.join(root, PUBLISHED))
+    except FileNotFoundError:
+        return None
+    record=json.loads(read(sftp, posixpath.join(root, PUBLISHED)))
+    return set(record['authored'])|{listing['publicId'] for listing in record['listings']}
+
+
 def check_catalogue(files, sftp, root, withdrawals):
-    """Compare the real listing directories before the first overwrite, not just the authored IDs."""
+    """Compare the real listing directories before the first overwrite, not just the authored IDs.
+
+    A page outside the record of what is live was left by an interrupted run and goes away with the prune.
+    """
     if not files.get('inmuebles/index.html') or not any(
         re.fullmatch(r'inmuebles/[a-z0-9-]+-ap-[a-z0-9]{4,6}/index.html', name) for name in files
     ):
         raise Failed('catalogue-check')
     try:
+        live=recorded(sftp, root)
         for entry in sftp.listdir_attr(posixpath.join(root, CATALOGUE)):
             route = entry.filename
             if not stat.S_ISDIR(entry.st_mode) or route.startswith('.') or route == 'media':
                 continue
             if f'inmuebles/{route}/index.html' in files or route in withdrawals:
+                continue
+            known = re.search(r'(?:^|-)(ap-[a-z0-9]{4,6})$', route)
+            if live is not None and known and known.group(1) not in live:
                 continue
             if any(child.filename == 'index.html'
                    for child in sftp.listdir_attr(posixpath.join(root, CATALOGUE, route))):

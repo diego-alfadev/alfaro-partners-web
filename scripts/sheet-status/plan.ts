@@ -114,10 +114,7 @@ export interface Decision {
   held: string[];
   /** Live listings that no row mentions any more. */
   orphans: string[];
-  /**
-   * Routes the uploader may remove. Besides what is withdrawn now, it covers what an interrupted run left behind:
-   * once the site records what it publishes, a page outside that record was never finished.
-   */
+  /** Routes the uploader may remove from the live site. */
   withdrawals: string[];
   /** The office asked to empty the site; the last listing has to stay. */
   keepsLast: boolean;
@@ -141,13 +138,11 @@ export function decide(plans: RowPlan[], live: LiveRoutes, firstRun: boolean): D
   const keepsLast = result.withdrawn.size > 0 && result.published.size + result.held.length === 0;
   if (keepsLast) result = build(false);
   const mentioned = new Set(plans.map(({ identity }) => identity?.publicId));
-  const staying = new Set([...result.published, ...result.held]);
   return {
     outcomes: result.outcomes,
     held: result.held,
     orphans: result.held.filter((id) => !mentioned.has(id)),
-    withdrawals: [...new Set(plans.filter(({ identity, fields }) => identity && !staying.has(identity.publicId)
-      && (!firstRun || (fields.unchecked && fields.finalUrl !== ''))).map(({ identity }) => identity!.routeKey))],
+    withdrawals: [...result.withdrawn].map((id) => live.get(id)!),
     keepsLast,
   };
 }

@@ -34,8 +34,8 @@ Sheet row ──► decide ──► build ──► upload ──► answer in 
 ## What stops a whole run
 
 Only problems that are not about one row: Google or the live site cannot be read, a Sheet column was renamed, the build fails, the
-site exceeds 45 MiB, somebody ticks or unticks a published or withdrawn row while the site is being built, or the
-server holds a page the Sheet does not explain. In every case the summary tab says whether the site changed.
+site exceeds 45 MiB, somebody ticks or unticks a published or withdrawn row while the site is being built, the
+photos of a page in conflict are mostly gone from the server, or a live page would disappear without having been unticked. In every case the summary tab says whether the site changed.
 
 ## State between runs
 
@@ -44,9 +44,13 @@ public data only. The next run reads it to know what is live, to keep the last g
 (its photos are downloaded from the site, unchanged) and to allow withdrawals.
 
 - 404 means first run: the authored baseline (`scripts/approved-listings.ts`) counts as live and nothing is withdrawn.
-- An unreadable record stops the run. Never edit or delete it by hand.
-- Before writing, the uploader compares the server with the build and refuses to remove any page it was not told about.
+  If the record is lost later, pages that cannot be rebuilt make the uploader refuse, and the facts of Ibiza return to the
+  ones in the code until its row is complete.
+- An unreadable record stops every run until someone restores or removes it on the server. Never edit it by hand.
+- Before writing, the uploader compares the server with the build and refuses to remove a recorded page it was not told
+  about. A page outside the record was left by an interrupted upload and is cleaned up.
 - An interrupted upload can leave the site half updated; running it again completes it.
+- To withdraw a page whose row was deleted, add a row with its address in `URL FINAL`, untick it and update.
 
 Answers are written after a fresh read that finds each row by its content, so rows can be sorted or edited during
 a run. An edited row is marked **Pendiente** and goes out next time. A failed write is never retried; the next run
