@@ -40,6 +40,12 @@ export interface DriveImage {
   size?: number;
 }
 
+export interface SheetLayout {
+  properties: { sheetId: number; title: string; hidden?: boolean; gridProperties?: { rowCount?: number; columnCount?: number } };
+  conditionalFormats?: { ranges?: { startColumnIndex?: number; endColumnIndex?: number }[] }[];
+  protectedRanges?: { description?: string }[];
+}
+
 export interface ServiceAccount {
   client_email: string;
   private_key: string;
@@ -167,6 +173,21 @@ export class Google {
     });
     const body = await json<{ totalUpdatedCells?: number }>('sheet write', response);
     return body.totalUpdatedCells ?? 0;
+  }
+
+  /** Layout only: tabs, sizes and formats, never cell contents. */
+  async layout(): Promise<SheetLayout[]> {
+    const fields = 'sheets(properties(sheetId,title,hidden,gridProperties),conditionalFormats(ranges),protectedRanges(description))';
+    const url = `${SHEETS_URL}/${encodeURIComponent(this.sheetId)}?${new URLSearchParams({ fields })}`;
+    return (await json<{ sheets?: SheetLayout[] }>('sheet layout read', await call('sheet layout read', url, { headers: this.headers() }))).sheets ?? [];
+  }
+
+  /** All or nothing: Google applies the whole list or rejects it. */
+  async changeLayout(requests: unknown[]): Promise<void> {
+    const url = `${SHEETS_URL}/${encodeURIComponent(this.sheetId)}:batchUpdate`;
+    await json('sheet layout write', await call('sheet layout write', url, {
+      method: 'POST', headers: { ...this.headers(), 'content-type': 'application/json' }, body: JSON.stringify({ requests }),
+    }));
   }
 
   async fileAccess(id: string, expect: 'file' | 'folder'): Promise<'ok' | 'missing' | 'no_access'> {
