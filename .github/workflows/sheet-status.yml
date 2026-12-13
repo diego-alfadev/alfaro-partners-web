@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   status:
+    if: github.ref == 'refs/heads/main' && (!inputs.write || vars.AP_OFFICE_ENABLED != 'true')
     name: Check listings in the office Sheet
     runs-on: ubuntu-latest
     timeout-minutes: 10

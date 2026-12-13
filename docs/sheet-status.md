@@ -1,12 +1,12 @@
-# Sheet status (office self-service, phases 2–4)
+# Sheet status (office self-service, office checks)
 
 The office keeps the inventory in a Google Sheet (tab `Hoja 1`, row 1 = headers, one property per row).
 `scripts/sheet-status/run.ts` reads that Sheet and Google Drive with a service account, decides for every
 property row what is still missing before it could be published, and, only when asked, writes a short
 Spanish status into `Estado / Respuesta web`.
 
-**It publishes nothing.** Photos are prepared by a separate step, and the listing data for the site by the
-publish build (both below); the IONOS upload still uses the reviewed `approved-listings.ts` gate.
+**The status command publishes nothing.** Production uses the separate [office pipeline](office-publication.md).
+When office publication is enabled, the standalone status workflow is read-only so it cannot overwrite publication results.
 
 ## Columns
 
@@ -54,7 +54,7 @@ site data.
 **Authored listings.** When a row resolves to a listing already written in `src/data/listings` (for example
 `ap-l8v3`), the authored data counts: energy (rating, consumption, emissions) and photos are not required in the
 Sheet if the authored listing has them. The certificate link and `Disponibilidad` are still required. The
-authored page is kept as written; the Sheet row only decides whether it is published.
+authored content is kept; the Sheet controls publication and availability, not its price or copy.
 
 Barrio table (matched ignoring case, spaces and the dash style):
 
@@ -174,12 +174,12 @@ What it does:
 1. Reads the Sheet and Drive exactly like the status run, with the same rules.
 2. For every checked, complete row that is not an authored listing, produces its photos (phase 3 rules) into a
    staging folder. A row with fewer than 5 usable photos is dropped (`photos_produced`).
-3. Prints the diff against what production serves today (`approved-listings.ts` ∩ ready authored listings):
+3. Prints the diff against the protected baseline (`approved-listings.ts` ∩ ready authored listings):
    `publish (new)`, `keep`, `WITHDRAW <id>: <reason>` (or `withdraw: none`), and `authored, not ready` for rows
    that point at an authored draft.
 4. Swaps the staging folder into `AP_SHEET_MEDIA_DIR` and writes `.generated/sheet-listings.json`
-   (`{ version: 1, listings, authored }`). Any Sheet or Drive error (auth, quota, 5xx, network) stops the run
-   before step 4, so the previous file and photos stay as they were and no empty catalogue is ever written.
+   (`{ version: 1, listings, authored, authoredAvailability }`). Any Sheet or Drive error (auth, quota, 5xx, network) stops the run
+   before step 4. This standalone preparation tool can generate an empty selection; never upload it directly.
 
 `--diff-only` stops after step 3 without downloading photos or writing anything; use it before any cutover to
 confirm `withdraw: none`.
@@ -197,10 +197,10 @@ Row to page:
 | photo scene | `circulation` for every photo, so the gallery shows one neutral "Recorrido" label instead of unchecked room names |
 | contact | the Alfaro & Partners team, or a known contact when `Contacto` names one (list in `scripts/sheet-status/listing.ts`) |
 
-The site merges `.generated/sheet-listings.json` when it exists (`src/data/listings/index.ts`): the file is
-shape-checked, authored listings win any id or URL collision, and the photo endpoint serves Sheet photos from
-`AP_SHEET_MEDIA_DIR`. Without the file (CI today) the site builds exactly as before. While the file exists,
-`bun run validate:listings` fails on purpose: the production gate is still `approved-listings.ts` until phase 4b.
+When the file exists, [the Sheet catalogue](sheet-catalogue.md) selects the complete public set. Validators
+check that selection and its photos, and reject collisions and invalid drafts. Without the handoff the
+original authored fixtures apply. The protected baseline alone does not detect previous Sheet additions:
+the uploader also checks actual remote routes before the first write.
 
 ## Size guard
 
@@ -210,7 +210,7 @@ bun run size-guard -- out/  # any build folder
 ```
 
 Sums every file in the folder (symlinks are not followed), prints the total and the five largest top-level
-entries, and exits 1 above 45 MiB (47,185,920 bytes; IONOS gives 50 MB). In phase 4b it runs in
-`deploy-ionos.yml` right after `bun run build:ionos` and before the artifact upload, so an oversized build fails
+entries, and exits 1 above 45 MiB (47,185,920 bytes; IONOS gives 50 MB). The office workflow runs it in
+`deploy-ionos.yml` right after `bun run build:ionos` and before the site upload, so an oversized build fails
 the whole run and nothing reaches IONOS.
 

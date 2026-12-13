@@ -12,6 +12,7 @@
     "astro": "astro",
     "build:github": "PUBLIC_SITE_URL=https://diego-alfadev.github.io PUBLIC_BASE_PATH=/alfaro-partners-web astro build",
     "build:ionos": "bun scripts/build-ionos.mjs",
+    "office-publish": "bun scripts/sheet-status/office-publish.ts",
     "sheet-status": "bun scripts/sheet-status/run.ts",
     "test:sheet-status": "bun test scripts/sheet-status",
     "sheet-publish-build": "bun scripts/sheet-status/publish-build.ts",

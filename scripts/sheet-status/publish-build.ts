@@ -38,6 +38,8 @@ export interface BuildOptions {
   /** Ids production serves today besides their authored readiness (scripts/approved-listings.ts). */
   approved: readonly string[];
   log?: (line: string) => void;
+  /** The office run checks the final selection after photo decoding, before swapping either output. */
+  beforeWrite?: (rows: unknown[][], plans: RowPlan[], diff: CatalogueDiff) => Promise<void>;
 }
 
 /** The swap replaces the whole folder, so it must only ever hold what a previous run produced. */
@@ -110,6 +112,7 @@ export async function publishBuild(options: BuildOptions): Promise<{ diff: Catal
     const diff = diffCatalogue(live, [...built.map(({ plan }) => plan), ...selected.authored], plans);
     for (const line of formatDiff(diff)) log(line);
 
+    await options.beforeWrite?.(rows, plans, diff);
     const payload = {
       version: 1,
       listings: built.map(({ listing }) => listing),

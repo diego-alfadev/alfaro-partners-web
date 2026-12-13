@@ -12,7 +12,7 @@ on:
           - "false"
           - "true"
       operation:
-        description: "Standard source build/deploy, or password-free IONOS host identity check"
+        description: "Office catalogue build/deploy, or password-free IONOS host identity check"
         required: true
         default: "standard"
         type: choice
@@ -86,86 +86,56 @@ jobs:
           path: ${{ runner.temp }}/ionos-hostkey.json
           if-no-files-found: error
 
-  build:
-    name: Build static site
-    if: github.event_name != 'workflow_dispatch' || inputs.operation != 'host-key'
+  office:
+    name: Validate, build and reconcile the office catalogue
+    if: github.ref == 'refs/heads/main' && inputs.operation != 'host-key'
     needs: check-helpers
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
-
+    env:
+      APPLY: ${{ github.event_name == 'push' || inputs.deploy == 'true' }}
+      AP_OFFICE_ENABLED: ${{ vars.AP_OFFICE_ENABLED }}
+      ASTRO_TELEMETRY_DISABLED: '1'
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Audit dependencies
-        run: bun audit
-
-      - name: Validate listings
-        run: bun run validate:listings
-
-      - name: Build for production
-        env:
-          PUBLIC_SITE_URL: https://alfaropartners.es
-          PUBLIC_BASE_PATH: /
-          PUBLIC_GTAG_ID: G-08PP9575QV
-        run: bun run build:ionos
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: alfaro-partners-dist
-          path: dist/
-          if-no-files-found: error
-          include-hidden-files: true
-
-  deploy:
-    name: Deploy dist to IONOS SFTP
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    if: (github.event_name == 'push' || inputs.deploy == 'true') && inputs.operation != 'host-key'
-    permissions:
-      contents: read
-
-    steps:
+      - name: Require explicit activation before any real publication
+        run: |
+          if [ "$APPLY" = true ] && [ "$AP_OFFICE_ENABLED" != true ]; then
+            echo "Office deployment paused. Run a manual build with deploy=false."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install --require-hashes -r scripts/ap-ops/requirements.txt
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: alfaro-partners-dist
-          path: dist/
-
-      - name: Upload dist over the pinned SFTP session and verify it publicly
+      - run: bun install --frozen-lockfile
+      - run: bun audit
+      - name: Exercise HEIC conversion and catalogue guards with synthetic data
+        run: bun test scripts/sheet-status scripts/office-trigger scripts/size-guard.test.ts src/lib
+      - name: Build from inventory and optionally publish
         env:
-          PYTHONDONTWRITEBYTECODE: '1'
-          IONOS_SFTP_SERVER: ${{ secrets.IONOS_SFTP_SERVER }}
-          IONOS_SFTP_PORT: ${{ secrets.IONOS_SFTP_PORT }}
-          IONOS_SFTP_USERNAME: ${{ secrets.IONOS_SFTP_USERNAME }}
-          IONOS_SFTP_PASSWORD: ${{ secrets.IONOS_SFTP_PASSWORD }}
-          IONOS_SFTP_REMOTE_PATH: ${{ secrets.IONOS_SFTP_REMOTE_PATH }}
-        shell: bash
+          PUBLIC_GTAG_ID: G-08PP9575QV
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          AP_SHEET_ID: ${{ secrets.AP_SHEET_ID }}
+          AP_OFFICE_ALLOW_WITHDRAWALS: ${{ vars.AP_OFFICE_ALLOW_WITHDRAWALS }}
+          IONOS_SFTP_SERVER: ${{ env.APPLY == 'true' && secrets.IONOS_SFTP_SERVER || '' }}
+          IONOS_SFTP_PORT: ${{ env.APPLY == 'true' && secrets.IONOS_SFTP_PORT || '' }}
+          IONOS_SFTP_USERNAME: ${{ env.APPLY == 'true' && secrets.IONOS_SFTP_USERNAME || '' }}
+          IONOS_SFTP_PASSWORD: ${{ env.APPLY == 'true' && secrets.IONOS_SFTP_PASSWORD || '' }}
+          IONOS_SFTP_REMOTE_PATH: ${{ env.APPLY == 'true' && secrets.IONOS_SFTP_REMOTE_PATH || '' }}
         run: |
-          set -euo pipefail
-          python scripts/ap-ops/simple_upload.py --source dist --apply
+          if [ "$APPLY" = true ]; then
+            bun run office-publish --apply
+          else
+            bun run office-publish
+          fi
