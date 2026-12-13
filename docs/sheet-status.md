@@ -21,7 +21,7 @@ stops (non-zero exit, nothing written) if a required header is missing, or if an
 | Optional (absent column = no data) | `Planta`, `Ascensor`, `Terraza`, `Garage`, `Trastero`, `Orientacion`, `Porteria`, `Aire acondicionado`, `Calefaccion`, `Contacto` |
 | Output (the only column written) | `Estado / Respuesta web` |
 
-A property row is a row with a non-empty `Link Actempus`. `Disponibilidad` is required, but publication and
+A property row is a row with an address, a `Link Actempus`, a `URL FINAL` or a ticked box. `Disponibilidad` is required, but publication and
 availability stay decoupled: `Vendido` is shown as sold and never withdraws a page; only the checkbox does.
 
 `DIRECCIÓN` is checked but never published. `IBI`, `COMUNIDAD` and the certificate link are never read into the
@@ -29,32 +29,29 @@ site data.
 
 ## Rules
 
-| Code | Requirement | Label in the status |
-|---|---|---|
-| `address` | `DIRECCIÓN` not empty | dirección |
-| `neighborhood` | `BARRIO` not empty | barrio |
-| `neighborhood_unknown` | `BARRIO` is in the barrio table below | barrio no reconocido |
-| `availability` | `Disponibilidad` is Disponible, Reservado or Vendido | disponibilidad |
-| `price` | `VALOR` is a number > 0 | precio |
-| `area` | `MT2` is a number > 0 | metros |
-| `rooms` | `HABITACIONES` is a number ≥ 0 | habitaciones |
-| `bathrooms` | `BAÑOS` is a number ≥ 1 | baños |
-| `energy_rating` | `Calificación energética` is A–G | calificación energética |
-| `energy_consumption` | `Consumo` is a number ≥ 0 | consumo |
-| `energy_emissions` | `Emisiones` is a number ≥ 0 | emisiones |
-| `certificate` | a Drive file link (not a folder, not in the trash) | certificado |
-| `certificate_no_access` | Drive answers 404/403 for that file | certificado sin acceso |
-| `photos_folder` | a Drive folder link (not in the trash) | carpeta de fotos |
-| `photos_folder_no_access` | Drive answers 404/403 for that folder | carpeta de fotos sin acceso |
-| `photos` | at least 5 JPEG/PNG/WebP/HEIC/HEIF images directly inside the folder | fotos (N de 5) |
-| `listing_id` | `URL FINAL` holds a page id, or `Link Actempus` ends in a UUID | Link Actempus válido |
-| `duplicate_id` | no other row resolves to the same id or URL | identificador único (otra fila usa el mismo) |
-| `route_collision` | no authored listing already uses that URL | URL FINAL única (ya la usa otra ficha) |
+A blank cell is answered with **Falta: …**; a wrong one with **Revisa: …** and how to write it.
+
+| Code | Requirement |
+|---|---|
+| `address` | `DIRECCIÓN` not empty |
+| `neighborhood`, `neighborhood_unknown` | `BARRIO` is in the barrio table below |
+| `availability` | `Disponibilidad` is Disponible, Reservado or Vendido |
+| `price`, `area` | `VALOR` and `MT2` are numbers > 0 |
+| `rooms`, `bathrooms` | `HABITACIONES` is a number ≥ 0, `BAÑOS` a number ≥ 1 |
+| `energy_rating`, `energy_consumption`, `energy_emissions` | A–G and two numbers ≥ 0 |
+| `certificate`, `certificate_no_access` | a Drive file link the service account can open (not a folder, not in the trash) |
+| `photos_folder`, `photos_folder_no_access` | a Drive folder link the service account can open |
+| `photos`, `photos_produced` | at least 5 JPEG/PNG/WebP/HEIC/HEIF images directly inside the folder, and 5 that can be decoded |
+| `listing_id` | `Link Actempus` ends in a UUID, or `URL FINAL` holds a known page |
+| `final_url` | `URL FINAL` is blank or the row's own address |
+| `duplicate_id` | no other row resolves to the same listing; the answer names the other row |
+| `route_collision`, `authored` | the page is not taken by another authored listing and is approved |
+| `capacity` | the photos fit in the space left |
 
 **Authored listings.** When a row resolves to a listing already written in `src/data/listings` (for example
 `ap-l8v3`), the authored data counts: energy (rating, consumption, emissions) and photos are not required in the
-Sheet if the authored listing has them. The certificate link and `Disponibilidad` are still required. The
-authored content is kept; the Sheet controls publication and availability, not its price or copy.
+Sheet if the authored listing has them; if any energy value is filled in, the three are needed. The certificate link
+and `Disponibilidad` are still required. The Sheet controls publication and facts; the story, photos and tour stay.
 
 Barrio table (matched ignoring case, spaces and the dash style):
 
@@ -66,7 +63,7 @@ Barrio table (matched ignoring case, spaces and the dash style):
 | Goya - Recoletos | Barrio de Salamanca | Salamanca |
 
 `Goya - Recoletos` names two barrios, so only the district-wide name is certain. Anything else blocks the row.
-Numbers are read unformatted, so a price typed as text (`250.000 €`) counts as missing.
+Numbers are read unformatted, so a price typed as text (`250.000 €`) has to be corrected.
 
 Accepted Drive links: `https://drive.google.com/file/d/<id>/...`, `https://drive.google.com/open?id=<id>`,
 `https://drive.google.com/drive/folders/<id>`, `https://drive.google.com/drive/u/0/folders/<id>`, or a bare id.
@@ -75,10 +72,12 @@ Status texts:
 
 | `Publicar en web` | Complete | Status |
 |---|---|---|
-| checked | yes | Lista para publicar. La publicación automática aún no está activa. |
-| checked | no | No puede salir en la web: falta <labels>. |
-| unchecked | yes | Lista. Marca «Publicar en web» para que salga. |
-| unchecked | no | Para publicar falta: <labels>. |
+| ticked | yes | Lista. Saldrá en la próxima actualización. |
+| ticked | no | Conflicto: no sale en la web. Falta: … Revisa: … |
+| unticked | yes | Lista. Marca «Publicar en web» para que salga. |
+| unticked | no | Sin publicar. Falta: … Revisa: … |
+
+The office pipeline adds the answers of rows that are or were [on the site](office-publication.md#what-happens-to-each-row).
 
 ## Safety
 
@@ -152,43 +151,16 @@ Known limitation: HEIC/HEIF photos are decoded with `heic-decode` (libheif compi
 the photo's colour profile. iPhone photos in Display P3 are read as sRGB and look slightly less saturated than
 on the phone. JPEG, PNG and WebP keep their profile and are converted to sRGB correctly.
 
-## Publish build (phase 4a)
+## From row to page
 
-`scripts/sheet-status/publish-build.ts` turns the checked, complete rows into the data the site builds from.
-**It deploys nothing and writes nothing to the Sheet.**
-
-```bash
-GOOGLE_SERVICE_ACCOUNT_FILE=/path/to/key.json AP_SHEET_ID=<sheet id> bun run sheet-publish-build -- --diff-only
-GOOGLE_SERVICE_ACCOUNT_FILE=/path/to/key.json AP_SHEET_ID=<sheet id> AP_SHEET_MEDIA_DIR=.generated/sheet-media \
-  bun run sheet-publish-build
-AP_SHEET_MEDIA_DIR=.generated/sheet-media bun run astro build
-```
-
-| Env var | Meaning |
-|---|---|
-| `GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_SERVICE_ACCOUNT_FILE`, `AP_SHEET_ID` | as above |
-| `AP_SHEET_MEDIA_DIR` | folder for the Sheet photos (`<dir>/<publicId>/foto-a-large.webp` …). Required for a full run and for any site build while the listings file exists. Must not be inside `src/assets` or contain the repository, and must be absent, empty, or hold only `ap-…` folders from a previous run (each run replaces it whole). `.generated/sheet-media` is gitignored. |
-
-What it does:
-
-1. Reads the Sheet and Drive exactly like the status run, with the same rules.
-2. For every checked, complete row that is not an authored listing, produces its photos (phase 3 rules) into a
-   staging folder. A row with fewer than 5 usable photos is dropped (`photos_produced`).
-3. Prints the diff against the protected baseline (`approved-listings.ts` ∩ ready authored listings):
-   `publish (new)`, `keep`, `WITHDRAW <id>: <reason>` (or `withdraw: none`), and `authored, not ready` for rows
-   that point at an authored draft.
-4. Swaps the staging folder into `AP_SHEET_MEDIA_DIR` and writes `.generated/sheet-listings.json`
-   (`{ version: 1, listings, authored, authoredAvailability }`). Any Sheet or Drive error (auth, quota, 5xx, network) stops the run
-   before step 4. This standalone preparation tool can generate an empty selection; never upload it directly.
-
-`--diff-only` stops after step 3 without downloading photos or writing anything; use it before any cutover to
-confirm `withdraw: none`.
-
-Row to page:
+`scripts/sheet-status/publish-build.ts` prepares the rows that go out for the [office pipeline](office-publication.md).
+It produces every photo into a staging folder and only then replaces `.generated/sheet-media` and
+`.generated/sheet-listings.json`, so a failed read leaves the previous ones untouched. Any site build while that file
+exists needs `AP_SHEET_MEDIA_DIR` to point at the photos.
 
 | Page field | Source |
 |---|---|
-| id and URL | the `ap-…` id and route in `URL FINAL` when present, reused exactly; otherwise `ap-` + the first 6 hex characters of sha256(the UUID at the end of `Link Actempus`) and `<barrio>-<district>-madrid-<id>` |
+| id and URL | the route already live for that listing; otherwise `ap-` + the first 6 hex characters of sha256(the UUID at the end of `Link Actempus`) and `<barrio>-<district>-madrid-<id>` |
 | place | the barrio table; never the raw cell |
 | price, area, rooms, energy, availability | `VALOR`, `MT2`, `HABITACIONES`, `BAÑOS`, energy columns, `Disponibilidad` |
 | constants | sale, apartment, Madrid, supplier Arctempus, area type unspecified, location precision neighborhood |
@@ -198,9 +170,7 @@ Row to page:
 | contact | the Alfaro & Partners team, or a known contact when `Contacto` names one (list in `scripts/sheet-status/listing.ts`) |
 
 When the file exists, [the Sheet catalogue](sheet-catalogue.md) selects the complete public set. Validators
-check that selection and its photos, and reject collisions and invalid drafts. Without the handoff the
-original authored fixtures apply. The protected baseline alone does not detect previous Sheet additions:
-the uploader also checks actual remote routes before the first write.
+check that selection and its photos, and reject collisions and invalid drafts. Without it the original authored fixtures apply.
 
 ## Size guard
 

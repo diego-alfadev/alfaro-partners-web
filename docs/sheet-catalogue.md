@@ -4,11 +4,13 @@ A generated `.generated/sheet-listings.json` selects the entire public catalogue
 
 ## Site handoff (version 1)
 
-- `authored`: IDs of selected editorial listings. Each must already pass its own release checks. Neither a checkbox nor an availability change can override a blocker.
-- `authoredAvailability`: when supplied, exactly one of `available`, `reserved` or `sold` for each selected authored ID. This changes the displayed status, not the route, photographs or tour. Older files without this field retain the authored status.
+- `authored`: IDs of selected editorial listings. Each must already pass its own release checks. Neither a checkbox nor a data change can override a blocker.
+- `authoredFacts`: for each of those IDs, exactly `availability`, `price`, `area`, `rooms` and `energy`. They replace the authored facts, also where the text repeats them; the route, the rest of the text, the photographs and the tour do not change.
 - `listings`: generated public listings, each with a unique identity and 5–15 photos. Their WebP variants come from `AP_SHEET_MEDIA_DIR/<publicId>/`, not the source tree. No tour is required for these entries.
 
 Unknown authored IDs, duplicate selections, collisions with drafts or incomplete generated media stop validation. Keep the handoff and photo directory together, outside version control. The site consumes public fields only; the upstream reader checks the checkbox, availability and certificate, and must never include raw rows or Drive links.
+
+The site publishes the same shape at `/inmuebles/publicadas.json`, built from the pages. The [next office run](office-publication.md#state-between-runs) reads it back.
 
 ## Local checks
 

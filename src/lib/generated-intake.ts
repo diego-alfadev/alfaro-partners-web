@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
-import { canPublishListing, listingImages, type Listing, type ListingReleaseReadiness } from './listings';
+import { canPublishListing, factsFrom, listingImages, withFacts, type Listing, type ListingCopy, type OfficeFacts, type ListingReleaseReadiness } from './listings';
 import type { TourScript } from './guided-tour';
 import { validateReviewIssues, type ReviewIssue } from './review-issues';
 
-type Entry = { listing: Listing; readiness: ListingReleaseReadiness; draftNotice: string; reviewIssues?: readonly ReviewIssue[] };
+type Entry = { listing: Listing; copy?: ListingCopy; readiness: ListingReleaseReadiness; draftNotice: string; reviewIssues?: readonly ReviewIssue[] };
 
 export type PreviewAdoption = { publicId: string; routeKey: string };
 
@@ -69,7 +69,7 @@ export function appendPreviewTours(authored: TourScript[], generated: TourScript
   return [...authored, ...generated];
 }
 
-/** Written by `bun run sheet-publish-build`; gitignored, so CI builds without it until the Sheet pipeline runs. */
+/** Written by `bun run office-publish`; gitignored, so CI builds without it until the Sheet pipeline runs. */
 export const SHEET_LISTINGS_FILE = '.generated/sheet-listings.json';
 
 const LISTING_KEYS = new Set(['publicId', 'routeKey', 'supplier', 'propertyType', 'transaction', 'availability', 'location',
@@ -82,8 +82,21 @@ const validAvailability = (value: unknown) =>
   value === 'available' || value === 'reserved' || value === 'sold';
 const validIndicator = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+const FACT_KEYS = ['availability', 'price', 'area', 'rooms', 'energy'].sort();
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function checkFacts({ availability, energy, price, area, rooms }: Record<string, unknown>, fail: (why: string) => never) {
+  if (!validAvailability(availability)) fail('has an invalid availability');
+  if (!isRecord(energy) || !['A', 'B', 'C', 'D', 'E', 'F', 'G'].includes(energy.rating as string)
+    || !validIndicator(energy.consumptionKwhPerSquareMeterYear) || !validIndicator(energy.emissionsKgPerSquareMeterYear)) {
+    fail('has incomplete energy data');
+  }
+  if (!isRecord(price) || !validIndicator(price.amount) || price.amount === 0 || price.currency !== 'EUR') fail('has an invalid price');
+  if (!isRecord(area) || !validIndicator(area.squareMeters) || area.squareMeters === 0) fail('has an invalid area');
+  if (!isRecord(rooms) || !validIndicator(rooms.bedrooms) || !validIndicator(rooms.bathrooms)) fail('has invalid rooms');
+}
 
 /** Shape check at the site boundary: the file is generated, but it must never widen what a page shows. */
 export function parseSheetListings(raw: unknown): Listing[] {
@@ -91,9 +104,6 @@ export function parseSheetListings(raw: unknown): Listing[] {
     throw new Error(`Invalid ${SHEET_LISTINGS_FILE}: ${why}.`);
   };
   if (!isRecord(raw) || raw.version !== 1 || !Array.isArray(raw.listings)) return fail('expected { version: 1, listings: [...] }');
-  if (raw.authored !== undefined && (!Array.isArray(raw.authored) || raw.authored.some((id) => typeof id !== 'string'))) {
-    fail('authored must be a list of ids');
-  }
   const ids = new Set<string>();
   const routes = new Set<string>();
   for (const listing of raw.listings as unknown[]) {
@@ -108,12 +118,7 @@ export function parseSheetListings(raw: unknown): Listing[] {
     if (!isRecord(location) || Object.keys(location).some((key) => !LOCATION_KEYS.has(key)) || location.precision !== 'neighborhood') {
       fail(`${publicId} has an invalid location`);
     }
-    if (!validAvailability(availability)) fail(`${publicId} has an invalid availability`);
-    if (!isRecord(energy) || !['A', 'B', 'C', 'D', 'E', 'F', 'G'].includes(energy.rating as string)
-      || !validIndicator(energy.consumptionKwhPerSquareMeterYear) || !validIndicator(energy.emissionsKgPerSquareMeterYear)) {
-      fail('incomplete energy data');
-    }
-    if (!isRecord(price) || !validIndicator(price.amount) || price.amount === 0) fail('invalid price');
+    checkFacts({ availability, energy, price, area: listing.area, rooms: listing.rooms }, (why) => fail(`${publicId} ${why}`));
     if (!isRecord(media) || !Array.isArray(media.gallery) || media.reportImages !== undefined) return fail('invalid media');
     const gallery: unknown[] = media.gallery;
     if (gallery.length < 5 || gallery.length > 15) fail('invalid photo count');
@@ -135,6 +140,39 @@ export function parseSheetListings(raw: unknown): Listing[] {
   return raw.listings as Listing[];
 }
 
+/** The handoff from the Sheet and the public record of what is live share this shape: public facts only. */
+export interface Catalogue {
+  listings: Listing[];
+  authored: string[];
+  authoredFacts: Record<string, OfficeFacts>;
+}
+
+export function parseCatalogue(raw: unknown): Catalogue {
+  const listings = parseSheetListings(raw);
+  const fail = (why: string): never => { throw new Error(`Invalid catalogue: ${why}.`); };
+  const { authored, authoredFacts } = raw as Record<string, unknown>;
+  if (!Array.isArray(authored) || authored.some((id) => typeof id !== 'string' || !SHEET_PUBLIC_ID.test(id))) return fail('authored must be a list of ids');
+  if (new Set([...authored, ...listings.map(({ publicId }) => publicId)]).size !== authored.length + listings.length) fail('an id is repeated');
+  if (!isRecord(authoredFacts) || !isDeepStrictEqual(Object.keys(authoredFacts).sort(), [...authored].sort())) return fail('authoredFacts must match authored');
+  for (const [id, facts] of Object.entries(authoredFacts)) {
+    if (!isRecord(facts) || !isDeepStrictEqual(Object.keys(facts).sort(), FACT_KEYS)) return fail(`${id} has unexpected facts`);
+    checkFacts(facts, (why) => fail(`${id} ${why}`));
+  }
+  return { listings, authored, authoredFacts: authoredFacts as Catalogue['authoredFacts'] };
+}
+
+/** Read back by the next office run: the last good version of every listing, taken from the pages themselves. */
+export function publishedCatalogue(entries: Entry[], generatedIds: ReadonlySet<string>) {
+  const live = entries.filter(({ listing, readiness }) => canPublishListing(listing, readiness)).map(({ listing }) => listing);
+  const authored = live.filter(({ publicId }) => !generatedIds.has(publicId));
+  return {
+    version: 1,
+    listings: live.filter(({ publicId }) => generatedIds.has(publicId)),
+    authored: authored.map(({ publicId }) => publicId),
+    authoredFacts: Object.fromEntries(authored.map((listing) => [listing.publicId, factsFrom(listing)])),
+  };
+}
+
 export function sheetEntry(listing: Listing): Entry {
   return { listing, readiness: { ready: true, blockers: [] }, draftNotice: 'Ficha generada desde la hoja de la oficina.' };
 }
@@ -149,15 +187,8 @@ export function appendSheetEntries<E extends Entry>(entries: E[], sheet: E[]): E
 
 /** Apply the Sheet choice to readiness itself: even direct media lookups see withdrawals. */
 export function sheetCatalogue(raw: unknown, preview: Entry[], intake: Entry[]) {
-  const generated = parseSheetListings(raw);
-  if (!isRecord(raw) || !Array.isArray(raw.authored)) throw new Error('Missing Sheet authored selection.');
-  const authored = new Set<string>(raw.authored);
-  if (authored.size !== raw.authored.length) throw new Error('Duplicate Sheet authored selection.');
-  const availability = raw.authoredAvailability;
-  if (availability !== undefined && (!isRecord(availability) || Object.keys(availability).length !== authored.size
-    || Object.entries(availability).some(([id, value]) => !authored.has(id) || !validAvailability(value)))) {
-    throw new Error('Invalid Sheet authored availability.');
-  }
+  const { listings: generated, authored: selected, authoredFacts } = parseCatalogue(raw);
+  const authored = new Set(selected);
 
   // Reserve even the legacy identities that were never eligible for PRE.
   const legacyIds = new Set(intake.map(({ listing }) => listing.publicId));
@@ -171,8 +202,7 @@ export function sheetCatalogue(raw: unknown, preview: Entry[], intake: Entry[]) 
   const gated = preview.map((entry): Entry => {
     const { listing, readiness } = entry;
     if (authored.has(listing.publicId)) {
-      if (!isRecord(availability)) return entry;
-      return { ...entry, listing: { ...listing, availability: availability[listing.publicId] as Listing['availability'] } };
+      return { ...entry, listing: withFacts(entry, authoredFacts[listing.publicId]!) };
     }
     if (!canPublishListing(listing, readiness)) return entry;
     return { ...entry, readiness: { ready: false, blockers: ['Not selected for publication.'] } };

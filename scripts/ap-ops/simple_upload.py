@@ -16,6 +16,7 @@ import stat
 from sftp_session import http_get, open_sftp, read, require, safe_path
 
 CATALOGUE = 'inmuebles'
+PUBLISHED = CATALOGUE+'/publicadas.json'
 PUBLIC_EXTENSIONS = {'.html','.css','.js','.mjs','.json','.xml','.txt','.svg','.png',
                      '.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf',
                      '.otf','.mp4','.webm','.mp3','.pdf','.avif','.map'}
@@ -60,8 +61,9 @@ class Failed(Exception):
 
 
 def order(name):
-    # Assets precede the pages that reference them; the sitemap goes last.
-    return (2 if name.endswith('.xml') else 1 if name.endswith('.html') else 0, name)
+    # Assets precede the pages that reference them; then the sitemap. The record of what is live
+    # goes last: an interrupted upload must not claim listings the server does not have yet.
+    return (3 if name==PUBLISHED else 2 if name.endswith('.xml') else 1 if name.endswith('.html') else 0, name)
 
 
 def prune(files, sftp, root, log=print):
@@ -163,8 +165,8 @@ def main(argv=None):
     parser.add_argument('--office', action='store_true', help='Check existing listing routes before writing')
     parser.add_argument('--withdraw', action='append', default=[], metavar='ROUTE', help='Explicitly unchecked office route (requires --office)')
     args = parser.parse_args(argv)
-    if args.withdraw and (not args.office or not all(re.fullmatch(r'[a-z0-9-]+-ap-[a-z0-9]{6}', name) for name in args.withdraw)):
-        parser.error('expected --office and a generated listing route for --withdraw')
+    if args.withdraw and (not args.office or not all(re.fullmatch(r'[a-z0-9-]+-ap-[a-z0-9]{4,6}', name) for name in args.withdraw)):
+        parser.error('expected --office and a listing route for --withdraw')
     try:
         try:
             files = collect(args.source)

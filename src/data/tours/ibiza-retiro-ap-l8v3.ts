@@ -5,7 +5,7 @@ import type { TourScript } from '../../lib/guided-tour';
 export const ibizaRetiroTour: TourScript = {
   publicId: 'ap-l8v3',
   title: 'Visita guiada · Ibiza, Retiro',
-  description: 'Una visita fotográfica, estancia por estancia, a una vivienda de dos dormitorios en Ibiza, Retiro.',
+  description: 'Una visita fotográfica, estancia por estancia, a una vivienda en Ibiza, Retiro.',
   acts: [
     {
       template: 'cover', id: 'inicio', label: 'Inicio',

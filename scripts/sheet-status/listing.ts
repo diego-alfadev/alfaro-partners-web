@@ -1,4 +1,4 @@
-import type { Listing, ListingImage } from '../../src/lib/listings';
+import { squareMeters, type Listing, type OfficeFacts, type ListingImage } from '../../src/lib/listings';
 import type { ManifestEntry } from './photos';
 import { ENERGY_RATINGS, MIN_PHOTOS, type Covered, type Identity, type OptionalKey, type Place, type RowFields } from './rules';
 
@@ -84,7 +84,6 @@ const amenities = (optional: RowFields['optional']) =>
 
 const joinEs = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const squareMeters = (n: number) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(n)} m²`;
 const placeName = (place: Place) =>
   place.neighborhood.includes(place.district) ? place.neighborhood : `${place.neighborhood}, ${place.district}`;
 const placeSentence = (place: Place) =>
@@ -115,6 +114,12 @@ function editorial(place: Place, area: number, bedrooms: number, bathrooms: numb
 
 const isNumber = (value: unknown, min: number, strict = false): value is number =>
   typeof value === 'number' && Number.isFinite(value) && (strict ? value > min : value >= min);
+
+const energyOf = (fields: RowFields): Listing['energy'] => ({
+  rating: fields.energyRating as NonNullable<Listing['energy']['rating']>,
+  consumptionKwhPerSquareMeterYear: fields.energyConsumption as number,
+  emissionsKgPerSquareMeterYear: fields.energyEmissions as number,
+});
 
 /**
  * Every Sheet photo carries the same scene: the gallery labels a photo only when its scene differs
@@ -156,11 +161,7 @@ export function sheetListing(fields: RowFields, identity: Identity, photos: Mani
     price: { amount: price, currency: 'EUR' },
     area: { squareMeters: area, measurement: 'unspecified' },
     rooms: { bedrooms: rooms, bathrooms },
-    energy: {
-      rating: energyRating as NonNullable<Listing['energy']['rating']>,
-      consumptionKwhPerSquareMeterYear: energyConsumption,
-      emissionsKgPerSquareMeterYear: energyEmissions,
-    },
+    energy: energyOf(fields),
     editorial: editorial(place, area, rooms, bathrooms, fields.optional),
     ...(features.length ? { features } : {}),
     media: { hero: gallery[0]!, gallery, film: null, virtualTour: null, slides: null, dossier: null, floorPlan: null },
@@ -174,5 +175,16 @@ export function authoredCoverage(listing: Listing): Covered {
   return {
     energy: rating !== null && consumptionKwhPerSquareMeterYear !== undefined && emissionsKgPerSquareMeterYear !== undefined,
     photos: listing.media.gallery.length >= MIN_PHOTOS,
+  };
+}
+
+/** The Sheet's facts for an authored page. Energy stays as verified there unless the Sheet brings its own. */
+export function authoredFacts(fields: RowFields, listing: Listing): OfficeFacts {
+  return {
+    availability: fields.availability!,
+    price: { amount: fields.price as number, currency: 'EUR' },
+    area: { ...listing.area, squareMeters: fields.area as number },
+    rooms: { bedrooms: fields.rooms as number, bathrooms: fields.bathrooms as number },
+    energy: fields.energyRating === '' ? listing.energy : energyOf(fields),
   };
 }

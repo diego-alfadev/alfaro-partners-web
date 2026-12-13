@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { appendPreviewEntries, appendPreviewTours, appendSheetEntries, parseSheetListings, sheetCatalogue, sheetEntry } from './generated-intake';
+import { appendPreviewEntries, appendPreviewTours, appendSheetEntries, parseCatalogue, parseSheetListings, publishedCatalogue, sheetCatalogue, sheetEntry } from './generated-intake';
 import { canPublishListing, type Listing } from './listings';
 import type { TourScript } from './guided-tour';
 
@@ -90,7 +90,7 @@ function sheetListing(publicId = 'ap-1a2b3c', routeKey = `ibiza-retiro-madrid-${
 }
 
 test('a valid Sheet file parses into publishable entries', () => {
-  const listings = parseSheetListings({ version: 1, listings: [sheetListing()], authored: ['ap-l8v3'] });
+  const listings = parseSheetListings({ version: 1, listings: [sheetListing()] });
   expect(listings.map(({ publicId }) => publicId)).toEqual(['ap-1a2b3c']);
   const entry = sheetEntry(listings[0]!);
   expect(canPublishListing(entry.listing, entry.readiness)).toBe(true);
@@ -109,7 +109,7 @@ test('Sheet entries are appended without the PRE guard and authored entries win 
 
 test('an invalid Sheet file fails closed', () => {
   const bad: unknown[] = [
-    null, [], { version: 2, listings: [] }, { version: 1 }, { version: 1, listings: [], authored: [1] },
+    null, [], { version: 2, listings: [] }, { version: 1 },
     { version: 1, listings: [sheetListing(), sheetListing()] },
     { version: 1, listings: [sheetListing('ap-1a2b3c'), sheetListing('ap-4d5e6f', 'ibiza-retiro-madrid-ap-1a2b3c')] },
     { version: 1, listings: [{ ...sheetListing(), address: 'Calle Ficticia 1' }] },
@@ -130,27 +130,31 @@ test('an invalid Sheet file fails closed', () => {
 });
 
 const readyEntry = (id: string) => sheetEntry(sheetListing(id) as unknown as Listing);
-const publication = { version: 1, listings: [sheetListing()], authored: ['ap-1234'] };
+const facts = {
+  availability: 'reserved', price: { amount: 450000, currency: 'EUR' }, area: { squareMeters: 81, measurement: 'unspecified' },
+  rooms: { bedrooms: 3, bathrooms: 2 }, energy: { rating: 'B', consumptionKwhPerSquareMeterYear: 70, emissionsKgPerSquareMeterYear: 12 },
+};
+const publication = { version: 1, listings: [sheetListing()], authored: ['ap-1234'], authoredFacts: { 'ap-1234': facts } };
 
 test('only selected, ready entries reach pages and media, without mutating preview or authored facts', () => {
   const selected = readyEntry('ap-1234');
   const omitted = readyEntry('ap-5678');
   const draft = entry('ap-9876');
-  const input = JSON.parse(JSON.stringify({ ...publication, authoredAvailability: { 'ap-1234': 'reserved' } }));
-  const { entries, generatedIds, publicationIds } = sheetCatalogue(input, [selected, omitted, draft], []);
+  const { entries, generatedIds, publicationIds } = sheetCatalogue(structuredClone(publication), [selected, omitted, draft], []);
   expect(entries.map(({ listing }) => listing.publicId)).toEqual(['ap-1234', 'ap-5678', 'ap-9876', 'ap-1a2b3c']);
   expect(entries.filter(({ listing, readiness }) => canPublishListing(listing, readiness))
     .map(({ listing }) => [listing.publicId, listing.availability])).toEqual([['ap-1234', 'reserved'], ['ap-1a2b3c', 'sold']]);
   expect(publicationIds).toEqual(['ap-1234', 'ap-1a2b3c']);
   expect(generatedIds).toEqual(new Set(['ap-1a2b3c']));
-  expect(sheetCatalogue(publication, [selected], []).entries[0]).toBe(selected);
+  expect(entries[0]!.listing).toMatchObject(facts);
+  expect(entries[0]!.listing.media).toBe(selected.listing.media);
   expect(selected.listing.availability).toBe('sold');
   expect(omitted.readiness.ready).toBe(true);
   expect(entries.at(-1)!.listing.media.gallery).toContainEqual(entries.at(-1)!.listing.media.hero);
 });
 
 test('an explicit empty selection never falls back to ready authored entries', () => {
-  const { entries } = sheetCatalogue({ version: 1, listings: [], authored: [] }, [readyEntry('ap-1234')], []);
+  const { entries } = sheetCatalogue({ version: 1, listings: [], authored: [], authoredFacts: {} }, [readyEntry('ap-1234')], []);
   expect(entries.some(({ listing, readiness }) => canPublishListing(listing, readiness))).toBe(false);
 });
 
@@ -167,9 +171,11 @@ test('the handoff cannot promote drafts, override readiness, invent identities o
     { ...publication, listings: [sheetListing('ap-1234')] },
     { ...publication, listings: [sheetListing('ap-5678')] },
     { ...publication, listings: [sheetListing('ap-9876')] },
-    { ...publication, authoredAvailability: { 'ap-1234': 'unconfirmed' } },
-    { ...publication, authoredAvailability: { 'ap-5678': 'sold' } },
-    { ...publication, authoredAvailability: {} },
+    { ...publication, authoredFacts: { 'ap-1234': { ...facts, availability: 'unconfirmed' } } },
+    { ...publication, authoredFacts: { 'ap-1234': { ...facts, price: { amount: '450000', currency: 'EUR' } } } },
+    { ...publication, authoredFacts: { 'ap-1234': { ...facts, address: 'Calle Ficticia 1' } } },
+    { ...publication, authoredFacts: { 'ap-5678': facts } },
+    { ...publication, authoredFacts: {} },
   ];
   for (const raw of invalid) expect(() => sheetCatalogue(raw, [ready, draft], [legacy])).toThrow();
   const blocked = { ...ready, readiness: { ready: true, blockers: ['Pending'] } };
@@ -189,4 +195,12 @@ test('generated rows need complete energy indicators, distinct photos and exact 
     { ...original, energy: { rating: 'A' } },
     { ...original, media: { ...original.media, gallery: original.media.gallery.slice(0, 4) } },
   ]) expect(() => parseSheetListings({ version: 1, listings: [listing], authored: [] })).toThrow();
+});
+
+test('the public record of what is live comes from the pages and is a valid input for the next run', () => {
+  const draft = entry('ap-9876');
+  const { entries, generatedIds } = sheetCatalogue(publication, [readyEntry('ap-1234'), readyEntry('ap-5678'), draft], []);
+  const live = JSON.parse(JSON.stringify(publishedCatalogue(entries, generatedIds)));
+  expect(live).toEqual(publication);
+  expect(parseCatalogue(live).authoredFacts['ap-1234']!.price.amount).toBe(450000);
 });

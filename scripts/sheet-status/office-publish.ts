@@ -4,86 +4,85 @@ import { join } from 'node:path';
 import { authoredListingEntries } from '../../src/data/listings';
 import { SHEET_LISTINGS_FILE } from '../../src/lib/generated-intake';
 import { approvedListings } from '../approved-listings';
-import { checkSize } from '../size-guard';
+import { LIMIT_BYTES, checkSize } from '../size-guard';
 import { Google, getAccessToken, loadConfig } from './google';
-import { applyReturn, assertUnchanged, hasOwnUrl, prepareReturn, type OfficeReturn } from './office-return';
-import { authoredIndex, type CatalogueDiff } from './plan';
-import { publishBuild, type BuildSource } from './publish-build';
-import { buildHeaderMap } from './rules';
+import { liveSite, type LiveSite } from './live-site';
+import { SheetChanged, assertCurrent, summaryFailed, summaryOk, writeRows, writeSummary } from './office-return';
+import { SITE, authoredIndex } from './plan';
+import { publishBuild, type Build, type BuildSource } from './publish-build';
+import { HeaderError } from './rules';
 
-const site = 'https://alfaropartners.es';
 const authored = authoredIndex(authoredListingEntries);
-const targets = (diff: CatalogueDiff) => [...diff.publish, ...diff.keep];
+
+/** Everything but the photos of Sheet listings, with room to grow. The check after the build is the real limit. */
+export const SITE_BYTES = 20 * 1024 * 1024;
 
 /** The server still holds a listing that this run would remove without permission. Nothing was uploaded. */
 export class WithdrawalRefused extends Error {}
+class OverCapacity extends Error {}
 
 export interface OfficeOptions {
   source: BuildSource & Pick<Google, 'batchUpdate'>;
+  site: LiveSite;
   apply: boolean;
-  allowWithdrawals: boolean;
   media: string;
   outFile: string;
   dist: string;
   build(): Promise<void>;
   upload(withdrawals: string[]): Promise<void>;
+  now?: () => Date;
+  limit?: number;
 }
 
-function preservesCatalogue(diff: CatalogueDiff) {
-  // A missing or no-longer-ready authored entry must not disappear from the baseline itself.
-  return approvedListings.length > 0 && approvedListings.every(id =>
-    diff.keep.some(p => p.authored === 'ready' && p.identity?.publicId === id
-      && p.identity.routeKey === authored.get(id)?.listing.routeKey))
-    && !diff.withdraw.length && targets(diff).every(hasOwnUrl);
-}
-
-async function assertBuilt(dist: string, diff: CatalogueDiff) {
-  const routes = ['inmuebles', ...targets(diff).map(p => 'inmuebles/' + p.identity!.routeKey)];
-  for (const route of routes) {
-    const file = await stat(join(dist, route, 'index.html'));
+async function assertBuilt(dist: string, { catalogue }: Build) {
+  const routes = [...catalogue.authored.map((id) => authored.get(id)!.listing.routeKey), ...catalogue.listings.map(({ routeKey }) => routeKey)];
+  for (const page of ['index.html', 'publicadas.json', ...routes.map((route) => `${route}/index.html`)]) {
+    const file = await stat(join(dist, 'inmuebles', page));
     if (!file.isFile() || !file.size) throw new Error('Missing built page');
   }
 }
 
-/** No raw inventory or plan crosses a job boundary. A dry run cannot call either writer. */
-export async function runOffice(o: OfficeOptions) {
-  let prepared: OfficeReturn | undefined;
-  const withdrawals: string[] = [];
-  const { diff } = await publishBuild({
-    source: o.source, media: o.media, outFile: o.outFile, authored, approved: approvedListings,
-    log: () => {}, // The interactive diff includes row-level data. Never relay it to Actions.
-    async beforeWrite(rows, plans, diff) {
-      prepared = prepareReturn(rows, plans, diff);
-      if (!preservesCatalogue(diff)) {
-        if (o.apply) await applyReturn(o.source, prepared, 'blocked');
-        throw new Error('Publication blocked: reconcile the protected listing and fixed routes.');
-      }
-      if (!o.allowWithdrawals) return;
-      const map = buildHeaderMap(rows[0]!);
-      for (const p of plans) {
-        const route = p.identity?.routeKey;
-        if (p.authored !== 'none' || !route || !/-ap-[a-z0-9]{6}$/.test(route)) continue;
-        if (rows[p.row - 1]?.[map.publish] !== false || p.missing.some(m => m.code === 'duplicate_id')) continue;
-        if (p.fields.finalUrl === site + '/inmuebles/' + route + '/') withdrawals.push(route);
-      }
-    },
-  });
-  if (!prepared) throw new Error('Missing publication plan');
-  await o.build();
-  await assertBuilt(o.dist, diff);
-  if (!(await checkSize(o.dist)).ok) {
-    if (o.apply) await applyReturn(o.source, prepared, 'capacity');
-    throw new Error('Publication stopped: capacity exceeded');
-  }
-  if (!o.apply) return;
-  await assertUnchanged(o.source, prepared);
+type Step = 'read' | 'build' | 'check' | 'upload' | 'answer';
+
+const UNCHANGED = 'La web sigue como estaba.';
+/** Read by the office on the control tab: what happened to the site, and who can fix it. */
+function explain(step: Step, error: unknown): string {
+  if (error instanceof HeaderError) return `No se pudo actualizar: revisa estas columnas de la hoja, faltan o están repetidas: ${error.columns.join(', ')}. ${UNCHANGED}`;
+  if (error instanceof SheetChanged) return `No se actualizó: alguien cambió «Publicar en web» mientras se preparaba. ${UNCHANGED} Vuelve a pedirla.`;
+  if (error instanceof OverCapacity) return `No se actualizó: la web no cabe en el servidor. ${UNCHANGED} Retira alguna vivienda o avisa al responsable técnico.`;
+  if (error instanceof WithdrawalRefused) return `No se actualizó: en el servidor hay una vivienda que la hoja no explica. ${UNCHANGED} Avisa al responsable técnico.`;
+  if (step === 'upload') return 'La subida se interrumpió y la web puede haber quedado a medias. Avisa al responsable técnico.';
+  if (step === 'answer') return 'La web se actualizó, pero faltan respuestas por escribir en la hoja. Se completarán en la próxima actualización.';
+  return `No se pudo actualizar por un problema técnico. ${UNCHANGED} Si se repite, avisa al responsable técnico.`;
+}
+
+/** A row can only affect its own listing. What stops a run is Google, the build, the capacity or the server. */
+export async function runOffice(o: OfficeOptions): Promise<void> {
+  const now = o.now ?? (() => new Date());
+  const limit = o.limit ?? LIMIT_BYTES;
+  let step: Step = 'read';
   try {
-    await o.upload(withdrawals);
+    const build = await publishBuild({
+      source: o.source, site: o.site, media: o.media, outFile: o.outFile, authored, baseline: approvedListings,
+      budget: limit - SITE_BYTES,
+    });
+    step = 'build';
+    await o.build();
+    await assertBuilt(o.dist, build);
+    const size = await checkSize(o.dist, limit);
+    if (!size.ok) throw new OverCapacity();
+    if (!o.apply) return;
+    step = 'check';
+    await assertCurrent(o.source, build);
+    step = 'upload';
+    await o.upload(build.decision.withdrawals);
+    step = 'answer';
+    await writeRows(o.source, build);
+    await writeSummary(o.source, summaryOk(build, size.total, size.limit, now()));
   } catch (error) {
-    if (error instanceof WithdrawalRefused) await applyReturn(o.source, prepared, 'blocked');
+    if (o.apply) await writeSummary(o.source, summaryFailed(explain(step, error), now()));
     throw error;
   }
-  await applyReturn(o.source, prepared, 'published');
 }
 
 // Forward only the settings used by the child. Their output is public: the catalogue holds no private inputs.
@@ -99,7 +98,7 @@ function must(status: number | null) {
 
 export function buildOfficeSite(media: string, stage: (name: string) => void) {
   const env = {
-    AP_SHEET_MEDIA_DIR: media, ASTRO_TELEMETRY_DISABLED: '1', PUBLIC_SITE_URL: site,
+    AP_SHEET_MEDIA_DIR: media, ASTRO_TELEMETRY_DISABLED: '1', PUBLIC_SITE_URL: SITE,
     PUBLIC_BASE_PATH: '/', PUBLIC_GTAG_ID: process.env.PUBLIC_GTAG_ID,
   };
   stage('listing validation');
@@ -130,14 +129,13 @@ async function main(args: string[]) {
   const config = loadConfig(process.env);
   const source = new Google(await getAccessToken(config.account), config.sheetId);
   const media = join(process.cwd(), '.generated', 'sheet-media');
-  let phase = 'inventory and cutover checks';
+  let phase = 'the Sheet, Drive or live site read';
   try {
     await runOffice({
-      source, apply, media, dist: 'dist', outFile: SHEET_LISTINGS_FILE,
-      allowWithdrawals: process.env.AP_OFFICE_ALLOW_WITHDRAWALS === 'true',
+      source, site: liveSite, apply, media, dist: 'dist', outFile: SHEET_LISTINGS_FILE,
       async build() {
         buildOfficeSite(media, name => { phase = name; });
-        phase = 'page, capacity and inventory checks';
+        phase = 'the page, capacity and last Sheet checks';
       },
       async upload(routes) {
         phase = 'upload or public verification; inspect the site before retrying';

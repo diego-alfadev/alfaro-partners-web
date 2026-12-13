@@ -141,6 +141,13 @@ class SimpleUploadTest(unittest.TestCase):
         self.assertNotIn('/web/inmuebles/gone-ap-456789/index.html',self.s.files)
         self.assertIn('/web/inmuebles/keep-ap-1234/index.html',self.s.files)
 
+    def test_office_can_withdraw_the_first_listing_and_records_what_is_live_last(self):
+        self.listing('inmuebles/index.html','inmuebles/new-ap-123456/index.html','inmuebles/publicadas.json','sitemap-0.xml')
+        self.remote('inmuebles/first-ap-l8v3/index.html')
+        code,result,_=self.run_cli(options=['--office','--withdraw','first-ap-l8v3'])
+        self.assertEqual((code,result['pruned']),(0,1))
+        self.assertTrue(self.written[-1].endswith('inmuebles/publicadas.json'))
+
     def test_build_without_catalogue_prunes_nothing(self):
         self.remote('inmuebles/index.html','inmuebles/old-ap-2/index.html')
         code,result,_=self.run_cli()

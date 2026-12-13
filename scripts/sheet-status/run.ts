@@ -37,7 +37,7 @@ async function main(args: string[]): Promise<number> {
     if (fields.checked) checked++;
     const state = missing.length ? `missing ${missing.map((m) => m.code).join(',')}` : 'ready';
     console.log(`row ${row}: ${state}`);
-    planned.push({ row, status: statusText(fields.checked, missing.map((m) => m.label)) });
+    planned.push({ row, status: statusText(fields.checked, missing) });
   }
 
   const summary = `rows=${planned.length} publishable=${publishable} checked=${checked}`;

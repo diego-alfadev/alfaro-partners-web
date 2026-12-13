@@ -1,17 +1,17 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { generatedListingEntries, generatedAdoptions } from './generated-batch';
-import { SHEET_LISTINGS_FILE, appendPreviewEntries, sheetCatalogue } from '../../lib/generated-intake';
+import { SHEET_LISTINGS_FILE, appendPreviewEntries, publishedCatalogue, sheetCatalogue } from '../../lib/generated-intake';
 import { intakeDrafts, intakeListingEntries } from './intake-batch';
 import { ibizaListing, ibizaListingReleaseReadiness } from './ibiza-ap-k7r2';
-import { ibizaRetiroListing, ibizaRetiroReleaseReadiness } from './ibiza-retiro-ap-l8v3';
-import { canPublishListing, type Listing, type ListingReleaseReadiness } from '../../lib/listings';
+import { ibizaRetiroCopy, ibizaRetiroListing, ibizaRetiroReleaseReadiness } from './ibiza-retiro-ap-l8v3';
+import { canPublishListing, type Listing, type ListingCopy, type ListingReleaseReadiness } from '../../lib/listings';
 
 /** Static fixtures use the future public projection; release state stays local. */
-export const authoredListingEntries: { listing: Listing; readiness: ListingReleaseReadiness; draftNotice: string }[] = [
+export const authoredListingEntries: { listing: Listing; copy?: ListingCopy; readiness: ListingReleaseReadiness; draftNotice: string }[] = [
   { listing: ibizaListing, readiness: ibizaListingReleaseReadiness,
     draftNotice: 'Borrador local · no publicar · información energética pendiente de verificar' },
-  { listing: ibizaRetiroListing, readiness: ibizaRetiroReleaseReadiness,
+  { listing: ibizaRetiroListing, copy: ibizaRetiroCopy, readiness: ibizaRetiroReleaseReadiness,
     draftNotice: 'Borrador local · no publicar · datos y permisos pendientes de confirmar' },
   ...intakeListingEntries,
 ];
@@ -42,3 +42,5 @@ export function visibleListingEntries(includeDrafts: boolean) {
 export function buildListingEntries() {
   return visibleListingEntries(import.meta.env.DEV || process.env.PROPERTY_DRAFT_PREVIEW === '1');
 }
+
+export const livePublication = () => publishedCatalogue(listingEntries, sheetListingIds);

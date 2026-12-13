@@ -2,131 +2,109 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ibizaListing } from '../../src/data/listings/ibiza-ap-k7r2';
 import { ibizaRetiroListing } from '../../src/data/listings/ibiza-retiro-ap-l8v3';
-import { diffCatalogue, formatDiff, planRows, selectRows, type AuthoredInfo, type DriveLookup } from './plan';
+import { IBIZA, LINKS, OTHER, SALE, header, ibizaRow, row } from './office-fixtures';
+import { decide, pageUrl, planRows, type AuthoredInfo, type DriveLookup, type Outcome } from './plan';
 import { buildHeaderMap } from './rules';
 
-const headers = [
-  'DIRECCIÓN', 'BARRIO', 'VALOR', 'MT2', 'HABITACIONES', 'BAÑOS', ' Link Actempus', 'Publicar en web', 'Disponibilidad',
-  'Calificación energética', 'Consumo (kWh/m² año)', 'Emisiones (kg CO₂/m² año)', 'Certificado energético (enlace)',
-  'Carpeta fotos web (enlace)', 'Estado / Respuesta web', 'URL FINAL',
-];
-const map = buildHeaderMap(headers);
-const FILE = 'aBcDeFgHiJkLmNoPqRsTuVwXyZ012';
-const FOLDER = 'zYxWvUtSrQpOnMlKjIhGfEdCbA987';
-const L8V3_URL = 'https://www.alfaropartners.es/inmuebles/ibiza-retiro-madrid-ap-l8v3/';
-
-function cells(patch: Record<string, unknown> = {}): unknown[] {
-  const values: Record<string, unknown> = {
-    'DIRECCIÓN': 'Calle Ficticia 1', BARRIO: 'Ibiza', VALOR: 500000, MT2: 80, HABITACIONES: 2, 'BAÑOS': 1,
-    ' Link Actempus': 'https://app.example.test/x/0f8fad5b-d9cb-469f-a165-70867728950e', 'Publicar en web': true,
-    Disponibilidad: 'Disponible', 'Calificación energética': 'D', 'Consumo (kWh/m² año)': 100,
-    'Emisiones (kg CO₂/m² año)': 20, 'Certificado energético (enlace)': FILE, 'Carpeta fotos web (enlace)': FOLDER,
-    'URL FINAL': '', ...patch,
-  };
-  return headers.map((h) => values[h]);
-}
-
-const l8v3Today = cells({
-  'URL FINAL': L8V3_URL, 'Publicar en web': false, Disponibilidad: '', 'Calificación energética': '',
-  'Consumo (kWh/m² año)': '', 'Emisiones (kg CO₂/m² año)': '', 'Certificado energético (enlace)': '', 'Carpeta fotos web (enlace)': '',
-  ' Link Actempus': 'https://app.example.test/x/11111111-2222-4333-8444-555555555555',
-});
-
-function fakeDrive() {
-  const calls: string[] = [];
-  const drive: DriveLookup = {
-    fileAccess: async (_id, expect) => {
-      calls.push(expect);
-      return 'ok';
-    },
-    countImages: async () => {
-      calls.push('count');
-      return 6;
-    },
-  };
-  return { drive, calls };
-}
-
+const map = buildHeaderMap(header);
 const authored = new Map<string, AuthoredInfo>([
   ['ap-l8v3', { listing: ibizaRetiroListing, ready: true }],
   ['ap-k7r2', { listing: ibizaListing, ready: false }],
 ]);
+const LIVE = new Map([['ap-l8v3', IBIZA], ['ap-6316e0', SALE]]);
 
-test('today: ap-l8v3 row is unchecked and lacks availability and certificate, so it would be withdrawn', async () => {
-  const { drive } = fakeDrive();
-  const plans = await planRows([headers, l8v3Today], map, drive, authored);
-  assert.equal(plans.length, 1);
-  assert.equal(plans[0]!.row, 2);
-  assert.equal(plans[0]!.identity?.publicId, 'ap-l8v3');
-  assert.equal(plans[0]!.authored, 'ready');
-  assert.deepEqual(plans[0]!.missing.map((m) => m.code), ['availability', 'certificate']);
-  const selected = selectRows(plans);
-  const diff = diffCatalogue(['ap-l8v3'], [...selected.sheet, ...selected.authored], plans);
-  assert.deepEqual(diff.withdraw, [{ publicId: 'ap-l8v3', reason: 'row 2: "Publicar en web" not checked; missing availability,certificate' }]);
-  const text = formatDiff(diff).join('\n');
-  assert.match(text, /WITHDRAW ap-l8v3/);
-  assert.doesNotMatch(text, /withdraw: none/);
+function fakeDrive() {
+  const calls: string[] = [];
+  const drive: DriveLookup = {
+    async fileAccess(_id, expect) { calls.push(expect); return 'ok'; },
+    async countImages() { calls.push('count'); return 6; },
+  };
+  return { drive, calls };
+}
+const plan = (rows: unknown[][], live = new Map<string, string>()) => planRows([header, ...rows], map, fakeDrive().drive, authored, live);
+const codes = async (rows: unknown[][], live?: Map<string, string>) => (await plan(rows, live)).map(({ missing }) => missing.map(({ code }) => code));
+
+test('every combination of box, data and live page has one outcome, decided by that row alone', async () => {
+  const table: [unknown, boolean, boolean, Outcome][] = [
+    [true, true, true, 'publish'], [true, true, false, 'publish'],
+    [true, false, true, 'held'], [true, false, false, 'conflict'],
+    [false, true, true, 'withdraw'], [false, false, true, 'withdraw'],
+    [false, true, false, 'idle'], [false, false, false, 'idle'],
+    ['', true, true, 'held'], ['', true, false, 'idle'],
+    ['si', true, true, 'held'], [undefined, false, true, 'held'],
+  ];
+  for (const [publish, complete, isLive, expected] of table) {
+    const live = new Map([['ap-l8v3', IBIZA], ...(isLive ? [['ap-6316e0', SALE] as const] : [])]);
+    const plans = await plan([ibizaRow(), row({ publish, ...(complete ? {} : { price: '' }) })], live);
+    const { outcomes, held } = decide(plans, live, false);
+    assert.deepEqual([...outcomes.values()], ['publish', expected], JSON.stringify([publish, complete, isLive]));
+    assert.deepEqual(held, expected === 'held' ? ['ap-6316e0'] : []);
+  }
 });
 
-test('once the office checks the box and fills availability and certificate, ap-l8v3 is kept and nothing is withdrawn', async () => {
+test('a live listing without a row stays, whatever happened to the row', async () => {
+  const decision = decide(await plan([ibizaRow()], LIVE), LIVE, false);
+  assert.deepEqual([decision.held, decision.orphans, decision.withdrawals], [['ap-6316e0'], ['ap-6316e0'], []]);
+});
+
+test('two rows for the same listing hold it; neither can change or remove it', async () => {
+  const plans = await plan([ibizaRow(), row(), row({ publish: false })], LIVE);
+  assert.match(plans[1]!.missing[0]!.label, /repetido en la fila 4/);
+  const decision = decide(plans, LIVE, false);
+  assert.deepEqual([...decision.outcomes.values()], ['publish', 'held', 'held']);
+  assert.deepEqual([decision.held, decision.orphans, decision.withdrawals], [['ap-6316e0'], [], []]);
+});
+
+test('the first run never withdraws, and the site is never left without listings', async () => {
+  const unticked = await plan([ibizaRow({ publish: false })], LIVE);
+  const first = decide(unticked, new Map([['ap-l8v3', IBIZA]]), true);
+  assert.deepEqual([[...first.outcomes.values()], first.held, first.withdrawals, first.keepsLast], [['held'], ['ap-l8v3'], [], false]);
+  const last = decide(unticked, new Map([['ap-l8v3', IBIZA]]), false);
+  assert.deepEqual([[...last.outcomes.values()], last.held, last.withdrawals, last.keepsLast], [['held'], ['ap-l8v3'], [], true]);
+  const both = decide(await plan([ibizaRow({ publish: false }), row()], LIVE), LIVE, false);
+  assert.deepEqual([[...both.outcomes.values()], both.withdrawals], [['withdraw', 'publish'], [IBIZA]]);
+});
+
+test('pages left behind by an interrupted run may be removed once the site records what it publishes', async () => {
+  const live = new Map([['ap-l8v3', IBIZA]]);
+  const plans = await plan([ibizaRow(), row({ price: '' }), row({ link: LINKS[0], publish: false, finalUrl: pageUrl(OTHER) })], live);
+  assert.deepEqual(decide(plans, live, false).withdrawals, [SALE, OTHER]);
+  assert.deepEqual(decide(plans, live, true).withdrawals, [OTHER], 'without that record only an explicit request counts');
+});
+
+test('an authored listing keeps its photos and its verified energy, not its certificate', async () => {
   const { drive, calls } = fakeDrive();
-  const fixed = cells({
-    'URL FINAL': L8V3_URL, 'Calificación energética': '', 'Consumo (kWh/m² año)': '', 'Emisiones (kg CO₂/m² año)': '',
-    'Carpeta fotos web (enlace)': '',
-  });
-  const plans = await planRows([headers, fixed, cells()], map, drive, authored);
-  assert.deepEqual(plans.map((p) => p.missing), [[], []]);
+  const plans = await planRows([header, ibizaRow(), row()], map, drive, authored);
+  assert.deepEqual(plans.map(({ missing }) => missing), [[], []]);
   assert.deepEqual(calls, ['file', 'file', 'folder', 'count']);
-  const selected = selectRows(plans);
-  assert.deepEqual(selected.authored.map((p) => p.identity!.publicId), ['ap-l8v3']);
-  assert.deepEqual(selected.sheet.map((p) => p.identity!.publicId), ['ap-c812e1']);
-  const diff = diffCatalogue(['ap-l8v3'], [...selected.sheet, ...selected.authored], plans);
-  assert.deepEqual(diff.publish.map((p) => p.identity!.publicId), ['ap-c812e1']);
-  assert.deepEqual(diff.keep.map((p) => p.identity!.publicId), ['ap-l8v3']);
-  assert.deepEqual(diff.withdraw, []);
-  const text = formatDiff(diff).join('\n');
-  assert.match(text, /withdraw: none/);
-  assert.match(text, /publish \(new\): ap-c812e1 \(row 3, Sheet\)/);
-  assert.match(text, /keep: ap-l8v3 \(row 2, authored\)/);
+  assert.deepEqual(await codes([ibizaRow({ certificate: '' })]), [['certificate']]);
+  assert.deepEqual(await codes([ibizaRow({ energyRating: 'D' })]), [['energy_consumption', 'energy_emissions']]);
 });
 
-test('a live id with no Sheet row is withdrawn with that reason', () => {
-  const diff = diffCatalogue(['ap-l8v3'], [], []);
-  assert.deepEqual(diff.withdraw, [{ publicId: 'ap-l8v3', reason: 'no Sheet row has this id in URL FINAL' }]);
+test('URL FINAL belongs to its own row', async () => {
+  for (const finalUrl of ['', pageUrl(SALE), pageUrl(SALE).slice(0, -1), pageUrl(SALE).replace('https://', 'https://www.')]) {
+    assert.deepEqual(await codes([row({ finalUrl })]), [[]], finalUrl);
+  }
+  for (const finalUrl of ['https://example.test/otra', pageUrl('ibiza-retiro-madrid-ap-zzzzzz'), pageUrl('otra-ruta-ap-6316e0')]) {
+    assert.deepEqual(await codes([row({ finalUrl })], LIVE), [['final_url']], finalUrl);
+  }
+  // Copying the row of a live listing to start a new one is the likely mistake.
+  assert.deepEqual(await codes([ibizaRow(), row({ finalUrl: pageUrl(IBIZA) })]), [['duplicate_id'], ['duplicate_id']]);
 });
 
-test('an authored listing that is not production-ready gets its own bucket, never "publish"', async () => {
-  const { drive } = fakeDrive();
-  const row = cells({ 'URL FINAL': 'https://x.test/inmuebles/ibiza-madrid-ap-k7r2/' });
-  const plans = await planRows([headers, row], map, drive, authored);
-  const selected = selectRows(plans);
-  assert.equal(selected.authored.length, 0);
-  assert.equal(selected.sheet.length, 0);
-  assert.deepEqual(selected.authoredNotReady.map((p) => p.identity!.publicId), ['ap-k7r2']);
-  const diff = diffCatalogue([], [], plans);
-  assert.deepEqual(diff.authoredNotReady.map((p) => p.identity!.publicId), ['ap-k7r2']);
-  assert.match(formatDiff(diff).join('\n'), /authored, not ready: ap-k7r2 \(row 2\)/);
+test('a live route survives a change of neighbourhood', async () => {
+  const [moved] = await plan([row({ neighborhood: 'Salamanca', finalUrl: pageUrl(SALE) })], LIVE);
+  assert.deepEqual([moved!.identity!.routeKey, moved!.missing], [SALE, []]);
 });
 
-test('two rows with the same identity, or a route taken by an authored listing, block', async () => {
-  const { drive } = fakeDrive();
-  const same = cells({ 'URL FINAL': 'https://x.test/inmuebles/ibiza-retiro-madrid-ap-1a2b3c/' });
-  const taken = cells({
-    'URL FINAL': 'https://x.test/inmuebles/ibiza-retiro-madrid-ap-l8v3-ap-9z9z/',
-    ' Link Actempus': 'https://app.example.test/x/21111111-2222-4333-8444-555555555555',
-  });
-  const plans = await planRows([headers, same, same, cells()], map, drive, authored);
-  assert.deepEqual(plans.map((p) => p.missing.map((m) => m.code)), [['duplicate_id'], ['duplicate_id'], []]);
-  assert.equal(plans[0]!.missing[0]!.label, 'identificador único (otra fila usa el mismo)');
-  const collide = await planRows([headers, taken], map, drive, new Map([
-    ['ap-l8v3', { listing: { ...ibizaRetiroListing, routeKey: 'ibiza-retiro-madrid-ap-l8v3-ap-9z9z' }, ready: true }],
-  ]));
-  assert.deepEqual(collide[0]!.missing.map((m) => m.code), ['route_collision']);
+test('an authored page that is not approved is a conflict of its own row', async () => {
+  const finalUrl = pageUrl(ibizaListing.routeKey);
+  const plans = await plan([row({ finalUrl })]);
+  assert.deepEqual(plans[0]!.missing.map(({ code }) => code), ['authored']);
+  assert.equal(decide(plans, new Map(), false).outcomes.get(plans[0]!), 'conflict');
 });
 
-test('rows without Link Actempus are not properties', async () => {
-  const { drive, calls } = fakeDrive();
-  const plans = await planRows([headers, cells({ ' Link Actempus': '' }), []], map, drive, authored);
-  assert.deepEqual(plans, []);
-  assert.deepEqual(calls, []);
+test('a row without Link Actempus gets an answer; an empty one does not', async () => {
+  const plans = await plan([row({ link: '', publish: '' }), [], row({ link: '', address: '', publish: false })]);
+  assert.deepEqual(plans.map(({ row: n, missing }) => [n, missing.map(({ label }) => label)]), [[2, ['Link Actempus']]]);
 });

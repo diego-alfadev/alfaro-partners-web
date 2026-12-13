@@ -13,6 +13,7 @@ import {
   readRow,
   statusText,
   type DriveFacts,
+  type HeaderError,
   type HeaderMap,
 } from './rules';
 
@@ -67,6 +68,13 @@ test('header map trims padded headers and locates every required column', () => 
   assert.equal(map.link, 6);
   assert.equal(map.publish, 9);
   assert.equal(map.status, 16);
+});
+
+test('a header problem names the columns for the office', () => {
+  assert.throws(() => buildHeaderMap([...headerRow.filter((h) => h.trim() !== 'VALOR'), 'Planta']), (error: HeaderError) => {
+    assert.deepEqual(error.columns, ['VALOR', 'Planta']);
+    return true;
+  });
 });
 
 test('header map fails closed on a missing required header', () => {
@@ -130,7 +138,8 @@ test('availability: blank or unknown is missing; Disponible, Reservado and Vendi
   const map = buildHeaderMap(headerRow);
   for (const value of ['', undefined, 'Pendiente', 'OK']) {
     const missing = evaluateRow(readRow(cellsFor(map, { availability: value }), map), okDrive).missing;
-    assert.deepEqual(missing.map((m) => [m.code, m.label]), [['availability', 'disponibilidad']], String(value));
+    const label = value ? 'disponibilidad (Disponible, Reservado o Vendido)' : 'disponibilidad';
+    assert.deepEqual(missing.map((m) => [m.code, m.label]), [['availability', label]], String(value));
   }
   for (const [value, expected] of [['Disponible', 'available'], [' reservado ', 'reserved'], ['VENDIDO', 'sold']]) {
     const fields = readRow(cellsFor(map, { availability: value }), map);
@@ -150,7 +159,7 @@ test('barrio table: known values resolve, unknown ones block', () => {
   assert.equal(resolveBarrio('Chamberí'), null);
   const map = buildHeaderMap(headerRow);
   const missing = evaluateRow(readRow(cellsFor(map, { neighborhood: 'Chamberí' }), map), okDrive).missing;
-  assert.deepEqual(missing.map((m) => [m.code, m.label]), [['neighborhood_unknown', 'barrio no reconocido']]);
+  assert.deepEqual(missing.map((m) => [m.code, m.label]), [['neighborhood_unknown', 'barrio (no está en la lista de la web)']]);
 });
 
 test('identity: URL FINAL id and route are reused exactly', () => {
@@ -183,7 +192,7 @@ test('identity: a link without a UUID and no URL FINAL blocks the row', () => {
   const map = buildHeaderMap(headerRow);
   const fields = readRow(cellsFor(map, { link: 'https://www.example.test/ficha/1' }), map);
   assert.equal(deriveIdentity(fields), null);
-  assert.deepEqual(evaluateRow(fields, okDrive).missing.map((m) => [m.code, m.label]), [['listing_id', 'Link Actempus válido']]);
+  assert.deepEqual(evaluateRow(fields, okDrive).missing.map((m) => [m.code, m.label]), [['listing_id', 'Link Actempus (copia el enlace completo de la ficha)']]);
   const fixed = readRow(cellsFor(map, { link: 'https://www.example.test/ficha/1', finalUrl: 'https://x.test/inmuebles/ibiza-retiro-madrid-ap-l8v3/' }), map);
   assert.deepEqual(evaluateRow(fixed, okDrive).missing, []);
 });
@@ -198,22 +207,25 @@ test('authored coverage waives energy and photos, never the certificate', () => 
   assert.deepEqual(evaluateRow(fields, drive, { energy: true }).missing.map((m) => m.code), ['certificate', 'photos_folder']);
 });
 
-test('each missing field reports its code and Spanish label', () => {
+test('a blank cell is asked for; a wrong one says how to write it', () => {
   const map = buildHeaderMap(headerRow);
+  const number = 'solo el número, sin puntos ni símbolos';
   const cases: [Partial<Record<keyof typeof HEADERS, unknown>>, string, string][] = [
     [{ address: '  ' }, 'address', 'dirección'],
     [{ neighborhood: undefined }, 'neighborhood', 'barrio'],
-    [{ price: '1.359.00€' }, 'price', 'precio'],
-    [{ price: 0 }, 'price', 'precio'],
-    [{ price: '250.000 €' }, 'price', 'precio'],
-    [{ area: -1 }, 'area', 'metros'],
+    [{ price: '' }, 'price', 'precio'],
+    [{ price: '1.359.00€' }, 'price', `precio (${number})`],
+    [{ price: 0 }, 'price', `precio (${number})`],
+    [{ area: -1 }, 'area', `metros (${number})`],
     [{ rooms: '' }, 'rooms', 'habitaciones'],
-    [{ bathrooms: 0 }, 'bathrooms', 'baños'],
-    [{ energyRating: 'H' }, 'energy_rating', 'calificación energética'],
+    [{ bathrooms: 0 }, 'bathrooms', `baños (${number})`],
+    [{ energyRating: 'H' }, 'energy_rating', 'calificación energética (una letra de la A a la G)'],
     [{ energyRating: '' }, 'energy_rating', 'calificación energética'],
-    [{ energyConsumption: -3 }, 'energy_consumption', 'consumo'],
-    [{ energyEmissions: 'n/d' }, 'energy_emissions', 'emisiones'],
-    [{ certificate: 'en trámite' }, 'certificate', 'certificado'],
+    [{ energyConsumption: '' }, 'energy_consumption', 'consumo'],
+    [{ energyEmissions: 'n/d' }, 'energy_emissions', `emisiones (${number})`],
+    [{ certificate: 'en trámite' }, 'certificate', 'certificado (pega el enlace del archivo de Drive)'],
+    [{ certificate: '' }, 'certificate', 'certificado'],
+    [{ photosFolder: 'fotos' }, 'photos_folder', 'carpeta de fotos (pega el enlace de la carpeta de Drive)'],
     [{ photosFolder: '' }, 'photos_folder', 'carpeta de fotos'],
   ];
   for (const [patch, code, label] of cases) {
@@ -225,6 +237,7 @@ test('each missing field reports its code and Spanish label', () => {
     const { missing } = evaluateRow(readRow(cellsFor(map, patch), map), drive);
     assert.deepEqual(missing.map((m) => m.code), [code], JSON.stringify(patch));
     assert.equal(missing[0]!.label, label);
+    assert.equal(missing[0]!.review, label.includes('(') ? true : undefined);
   }
 });
 
@@ -245,8 +258,8 @@ test('drive access failures use their own codes and labels', () => {
   const fields = readRow(cellsFor(map), map);
   const { missing } = evaluateRow(fields, { certificate: 'no_access', photosFolder: 'no_access', imageCount: 0 });
   assert.deepEqual(missing.map((m) => [m.code, m.label]), [
-    ['certificate_no_access', 'certificado sin acceso'],
-    ['photos_folder_no_access', 'carpeta de fotos sin acceso'],
+    ['certificate_no_access', 'certificado (la web no puede abrirlo: compártelo con su cuenta)'],
+    ['photos_folder_no_access', 'carpeta de fotos (la web no puede abrirla: compártela con su cuenta)'],
   ]);
 });
 
@@ -265,19 +278,22 @@ test('photos are not counted when the folder itself is unusable', () => {
   assert.deepEqual(codes, ['photos_folder']);
 });
 
-test('only boolean true counts as checked', () => {
+test('only a real box counts as checked or unchecked', () => {
   const map = buildHeaderMap(headerRow);
   assert.equal(readRow(cellsFor(map, { publish: true }), map).checked, true);
   for (const value of ['TRUE', 'true', 1, 'OK para publicar', undefined]) {
-    assert.equal(readRow(cellsFor(map, { publish: value }), map).checked, false, String(value));
+    const fields = readRow(cellsFor(map, { publish: value }), map);
+    assert.deepEqual([fields.checked, fields.unchecked], [false, false], String(value));
   }
+  assert.equal(readRow(cellsFor(map, { publish: false }), map).unchecked, true);
 });
 
-test('the four status texts', () => {
-  assert.equal(statusText(true, []), 'Lista para publicar. La publicación automática aún no está activa.');
-  assert.equal(statusText(true, ['barrio', 'fotos (4 de 5)']), 'No puede salir en la web: falta barrio, fotos (4 de 5).');
+test('the four status texts of a row that is not on the site', () => {
+  const missing = [{ code: 'price', label: 'precio (solo el número)', review: true as const }, { code: 'photos', label: 'fotos (4 de 5)' }];
+  assert.equal(statusText(true, []), 'Lista. Saldrá en la próxima actualización.');
+  assert.equal(statusText(true, missing), 'Conflicto: no sale en la web. Falta: fotos (4 de 5). Revisa: precio (solo el número).');
   assert.equal(statusText(false, []), 'Lista. Marca «Publicar en web» para que salga.');
-  assert.equal(statusText(false, ['consumo', 'emisiones']), 'Para publicar falta: consumo, emisiones.');
+  assert.equal(statusText(false, missing.slice(1)), 'Sin publicar. Falta: fotos (4 de 5).');
 });
 
 test('row reading tolerates ragged rows', () => {

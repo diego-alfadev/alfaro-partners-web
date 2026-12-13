@@ -12,16 +12,16 @@ test('main and office requests use one gated pipeline with no legacy uploader fa
   assert.match(workflow, /vars.AP_OFFICE_ENABLED/);
   assert.match(workflow, /bun run office-publish --apply/);
   assert.doesNotMatch(workflow, /simple_upload\.py|alfaro-partners-dist/);
+  assert.match(workflow, /if: github\.event_name == 'push'\n\s+run: bun audit/);
   const status = readFileSync('.github/workflows/sheet-status.yml','utf8');
   assert.match(status, /vars.AP_OFFICE_ENABLED/);
   // GitHub keeps one pending run per group: a status check must never displace a queued publication.
   assert.match(status, /group: sheet-status/);
 });
 
-test('apply requires explicit activation on Actions main before connecting; legacy CLI rejects unknown options', () => {
+test('apply requires explicit activation on Actions main before connecting; the status check rejects unknown options', () => {
   for (const [script, arg, pattern] of [
     ['office-publish.ts','--apply', /activation/i],
-    ['publish-build.ts','--apply', /Usage:.*--diff-only/],
     ['run.ts','--apply', /Usage:.*--write/],
   ] as const) {
     const run = spawnSync('bun', ['scripts/sheet-status/' + script, arg], {

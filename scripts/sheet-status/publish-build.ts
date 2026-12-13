@@ -1,29 +1,17 @@
 import { existsSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
-import { authoredListingEntries } from '../../src/data/listings';
-import { SHEET_LISTINGS_FILE, parseSheetListings } from '../../src/lib/generated-intake';
-import type { Listing } from '../../src/lib/listings';
-import { approvedListings } from '../approved-listings';
-import { ConfigError, Google, HttpError, NetworkError, getAccessToken, loadConfig } from './google';
-import { sheetListing } from './listing';
-import { isInside, producePhotos, resolveReal, type PhotoSource } from './photos';
-import {
-  authoredIndex,
-  diffCatalogue,
-  formatDiff,
-  planRows,
-  selectRows,
-  type AuthoredInfo,
-  type CatalogueDiff,
-  type DriveLookup,
-  type RowPlan,
-} from './plan';
-import { HeaderError, MIN_PHOTOS, buildHeaderMap } from './rules';
+import { basename, dirname, join } from 'node:path';
+import sharp from 'sharp';
+import { parseCatalogue, parseSheetListings, type Catalogue } from '../../src/lib/generated-intake';
+import { factsFrom, type Listing } from '../../src/lib/listings';
+import { ConfigError } from './google';
+import { authoredFacts, sheetListing } from './listing';
+import type { LiveSite } from './live-site';
+import { producePhotos, type PhotoSource } from './photos';
+import { decide, isReady, planRows, type AuthoredInfo, type Decision, type DriveLookup, type LiveRoutes, type RowPlan } from './plan';
+import { MIN_PHOTOS, buildHeaderMap } from './rules';
 
-const SHEET = "'Hoja 1'";
-const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
-const USAGE = 'Usage: bun scripts/sheet-status/publish-build.ts [--diff-only]';
+export const SHEET = "'Hoja 1'";
 
 export interface BuildSource extends DriveLookup, PhotoSource {
   batchGet(ranges: string[]): Promise<unknown[][][]>;
@@ -31,22 +19,33 @@ export interface BuildSource extends DriveLookup, PhotoSource {
 
 export interface BuildOptions {
   source: BuildSource;
-  /** Where the Sheet photos end up; null reads and prints the diff without downloading or writing. */
-  media: string | null;
+  site: LiveSite;
+  /** Where the Sheet photos end up. */
+  media: string;
   outFile: string;
   authored: ReadonlyMap<string, AuthoredInfo>;
-  /** Ids production serves today besides their authored readiness (scripts/approved-listings.ts). */
-  approved: readonly string[];
-  log?: (line: string) => void;
-  /** The office run checks the final selection after photo decoding, before swapping either output. */
-  beforeWrite?: (rows: unknown[][], plans: RowPlan[], diff: CatalogueDiff) => Promise<void>;
+  /** Authored ids that are live before the first office run (scripts/approved-listings.ts). */
+  baseline: readonly string[];
+  /** Bytes the photos of Sheet listings may take. */
+  budget: number;
+}
+
+export interface Build {
+  rows: unknown[][];
+  plans: RowPlan[];
+  decision: Decision;
+  live: LiveRoutes;
+  catalogue: Catalogue;
+  firstRun: boolean;
+  /** Photo bytes of each Sheet listing that goes out. */
+  photoBytes: number[];
 }
 
 /** The swap replaces the whole folder, so it must only ever hold what a previous run produced. */
 async function assertMediaFolder(media: string): Promise<void> {
   if (!existsSync(media)) return;
   const refuse = () => {
-    throw new ConfigError('AP_SHEET_MEDIA_DIR must be absent, empty, or hold only ap-… folders from a previous run.');
+    throw new ConfigError('The photo folder must be absent, empty, or hold only ap-… folders from a previous run.');
   };
   if (!(await lstat(media)).isDirectory()) refuse();
   for (const entry of await readdir(media, { withFileTypes: true })) {
@@ -54,72 +53,108 @@ async function assertMediaFolder(media: string): Promise<void> {
   }
 }
 
-const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+async function liveCatalogue({ site, authored, baseline }: BuildOptions): Promise<{ live: Catalogue; firstRun: boolean }> {
+  const raw = await site.catalogue();
+  if (raw !== null) return { live: parseCatalogue(raw), firstRun: false };
+  const facts = Object.fromEntries(baseline.map((id) => [id, factsFrom(authored.get(id)!.listing)]));
+  return { live: { listings: [], authored: [...baseline], authoredFacts: facts }, firstRun: true };
+}
 
-function rowState(plan: RowPlan): string {
-  const origin = plan.authored === 'none' ? 'Sheet' : plan.authored === 'ready' ? 'authored' : 'authored, not ready';
-  const id = plan.identity ? ` ${plan.identity.publicId} (${origin})` : '';
-  const state = plan.missing.length ? `missing ${plan.missing.map((m) => m.code).join(',')}` : 'complete';
-  return `row ${plan.row}:${id} ${plan.fields.checked ? 'checked' : 'not checked'}, ${state}`;
+const photoFiles = (listing: Listing) => listing.media.gallery.flatMap(({ large, compact }) => [large, compact]);
+
+/** A row in conflict keeps its last good page, so its photos come back from the site itself, byte for byte. */
+async function recoverPhotos(site: LiveSite, listing: Listing, out: string): Promise<number> {
+  await mkdir(out);
+  let total = 0;
+  for (const { url, width, height } of photoFiles(listing)) {
+    const bytes = await site.file(url);
+    const found = await sharp(bytes).metadata();
+    if (found.format !== 'webp' || found.width !== width || found.height !== height) throw new Error('A published photo could not be recovered.');
+    await writeFile(join(out, basename(url)), bytes);
+    total += bytes.length;
+  }
+  return total;
+}
+
+/** Null when the photos or the data of this row cannot make a page; the reason is added to the row. */
+async function buildListing(source: BuildSource, plan: RowPlan, out: string): Promise<{ listing: Listing; bytes: number } | null> {
+  await mkdir(out);
+  const { photos, produced } = await producePhotos(source, plan.fields.photosFolderId!, out);
+  if (produced < MIN_PHOTOS) {
+    plan.missing.push({ code: 'photos_produced', label: `fotos que se puedan abrir (${produced} de ${MIN_PHOTOS})` });
+  } else {
+    try {
+      const listing = sheetListing(plan.fields, plan.identity!, photos);
+      parseSheetListings({ version: 1, listings: [listing] });
+      return { listing, bytes: photos.reduce((sum, photo) => sum + photo.large.bytes + photo.compact.bytes, 0) };
+    } catch {
+      plan.missing.push({ code: 'invalid', label: 'datos de la ficha (consulta al responsable técnico)', review: true });
+    }
+  }
+  await rm(out, { recursive: true, force: true });
+  return null;
 }
 
 /**
- * Reads everything and produces every photo into a staging folder first; only then swaps the media
- * folder and writes the listings file, so a failed read never leaves a partial or empty catalogue.
+ * Decides row by row and produces every photo into a staging folder; only then swaps the photo folder
+ * and writes the listings file, so a failed read never leaves a partial or empty catalogue.
  */
-export async function publishBuild(options: BuildOptions): Promise<{ diff: CatalogueDiff; written: boolean }> {
-  const { source, media, outFile, authored, approved } = options;
-  const log = options.log ?? console.log;
-  if (media !== null) await assertMediaFolder(media);
+export async function publishBuild(options: BuildOptions): Promise<Build> {
+  const { source, site, media, outFile, authored, budget } = options;
+  await assertMediaFolder(media);
   const [rows = []] = await source.batchGet([SHEET]);
-  const plans = await planRows(rows, buildHeaderMap(rows[0] ?? []), source, authored);
-  for (const plan of plans) log(rowState(plan));
-  const selected = selectRows(plans);
-  const live = approved.filter((id) => authored.get(id)?.ready);
-
-  if (media === null) {
-    const diff = diffCatalogue(live, [...selected.sheet, ...selected.authored], plans);
-    for (const line of formatDiff(diff)) log(line);
-    log('diff only: nothing downloaded or written');
-    return { diff, written: false };
-  }
+  const map = buildHeaderMap(rows[0] ?? []);
+  const { live: published, firstRun } = await liveCatalogue(options);
+  const live = new Map([
+    ...published.authored.map((id) => [id, authored.get(id)!.listing.routeKey] as const),
+    ...published.listings.map(({ publicId, routeKey }) => [publicId, routeKey] as const),
+  ]);
+  const plans = await planRows(rows, map, source, authored, live);
 
   await mkdir(dirname(media), { recursive: true });
   const staging = await mkdtemp(join(dirname(media), `.${basename(media)}-staging-`));
   const tmpFile = `${outFile}.tmp-${process.pid}`;
   let swapped = false;
   try {
-    const built: { plan: RowPlan; listing: Listing }[] = [];
-    let total = 0;
-    for (const plan of selected.sheet) {
-      const { publicId } = plan.identity!;
-      const out = join(staging, publicId);
-      await mkdir(out);
-      const result = await producePhotos(source, plan.fields.photosFolderId!, out);
-      const bytes = result.photos.reduce((sum, p) => sum + p.large.bytes + p.compact.bytes, 0);
-      const { no_access, decode_failed, too_large } = result.skipped;
-      log(`${publicId}: photos produced=${result.produced} skipped no_access=${no_access} decode_failed=${decode_failed} too_large=${too_large} size=${mb(bytes)}`);
-      if (result.produced < MIN_PHOTOS) {
-        plan.missing.push({ code: 'photos_produced', label: `fotos utilizables (${result.produced} de ${MIN_PHOTOS})` });
-        log(`${publicId}: dropped, fewer than ${MIN_PHOTOS} usable photos`);
-        await rm(out, { recursive: true, force: true });
-        continue;
+    const built = new Map<string, { listing: Listing; bytes: number }>();
+    for (const plan of plans.filter((item) => isReady(item) && !item.authored)) {
+      const id = plan.identity!.publicId;
+      const result = await buildListing(source, plan, join(staging, id));
+      if (result) built.set(id, result);
+    }
+    const heldListings = new Map<string, { listing: Listing; bytes: number }>();
+    const decideAndRecover = async () => {
+      const decision = decide(plans, live, firstRun);
+      for (const id of decision.held) {
+        const listing = published.listings.find(({ publicId }) => publicId === id);
+        if (listing && !heldListings.has(id)) heldListings.set(id, { listing, bytes: await recoverPhotos(site, listing, join(staging, id)) });
       }
-      total += bytes;
-      built.push({ plan, listing: sheetListing(plan.fields, plan.identity!, result.photos) });
+      return decision;
+    };
+    await decideAndRecover();
+
+    // What is already live has its place; new listings fill the rest in Sheet order.
+    let free = budget - [...heldListings.values()].reduce((sum, { bytes }) => sum + bytes, 0);
+    const byPriority = [...built].sort(([a], [b]) => Number(live.has(b)) - Number(live.has(a)));
+    for (const [id, { bytes }] of byPriority) {
+      if (!live.has(id) && bytes > free) {
+        plans.find(({ identity }) => identity?.publicId === id)!.missing.push({ code: 'capacity', label: 'espacio en la web' });
+        built.delete(id);
+        await rm(join(staging, id), { recursive: true, force: true });
+      } else free -= bytes;
     }
 
-    const diff = diffCatalogue(live, [...built.map(({ plan }) => plan), ...selected.authored], plans);
-    for (const line of formatDiff(diff)) log(line);
-
-    await options.beforeWrite?.(rows, plans, diff);
+    // Dropping a new listing can leave the site with nothing but the one about to go.
+    const decision = await decideAndRecover();
+    const authoredPlans = plans.filter((plan) => plan.authored && decision.outcomes.get(plan) === 'publish');
+    const facts = new Map(authoredPlans.map(({ identity, fields }) => [identity!.publicId, authoredFacts(fields, authored.get(identity!.publicId)!.listing)]));
+    for (const id of decision.held) if (published.authoredFacts[id]) facts.set(id, published.authoredFacts[id]);
+    const sheet = [...built.values(), ...heldListings.values()];
     const payload = {
-      version: 1,
-      listings: built.map(({ listing }) => listing),
-      authored: selected.authored.map((p) => p.identity!.publicId),
-      authoredAvailability: Object.fromEntries(selected.authored.map(p => [p.identity!.publicId, p.fields.availability])),
+      version: 1, listings: sheet.map(({ listing }) => listing), authored: [...facts.keys()], authoredFacts: Object.fromEntries(facts),
     };
-    parseSheetListings(payload);
+    const catalogue = parseCatalogue(payload);
+
     await mkdir(dirname(outFile), { recursive: true });
     await writeFile(tmpFile, `${JSON.stringify(payload, null, 2)}\n`);
     const previous = existsSync(media) ? `${staging}-previous` : null;
@@ -128,51 +163,9 @@ export async function publishBuild(options: BuildOptions): Promise<{ diff: Catal
     swapped = true;
     if (previous) await rm(previous, { recursive: true, force: true });
     await rename(tmpFile, outFile);
-    log(`written: listings=${built.length} authored=${payload.authored.length} photos=${mb(total)}`);
-    return { diff, written: true };
+    return { rows, plans, decision, live, catalogue, firstRun, photoBytes: sheet.map(({ bytes }) => bytes) };
   } finally {
     if (!swapped) await rm(staging, { recursive: true, force: true });
     await rm(tmpFile, { force: true });
   }
-}
-
-async function mediaFromEnv(value: string | undefined): Promise<string> {
-  if (!value?.trim()) throw new ConfigError('AP_SHEET_MEDIA_DIR is not set (folder for the Sheet photos, outside src/assets).');
-  const target = await resolveReal(value.trim());
-  if (isInside(await resolveReal(join(REPO_ROOT, 'src', 'assets')), target)) {
-    throw new ConfigError('AP_SHEET_MEDIA_DIR must not be inside src/assets (scripts/optimize_media.py would adopt the files).');
-  }
-  if (isInside(target, await resolveReal(REPO_ROOT))) throw new ConfigError('AP_SHEET_MEDIA_DIR must not be the repository or contain it.');
-  return target;
-}
-
-async function main(args: string[]): Promise<number> {
-  if (args.some((arg) => arg !== '--diff-only')) throw new ConfigError(USAGE);
-  const config = loadConfig(process.env);
-  const media = args.includes('--diff-only') ? null : await mediaFromEnv(process.env.AP_SHEET_MEDIA_DIR);
-  const source = new Google(await getAccessToken(config.account), config.sheetId);
-  await publishBuild({
-    source,
-    media,
-    outFile: join(REPO_ROOT, SHEET_LISTINGS_FILE),
-    authored: authoredIndex(authoredListingEntries),
-    approved: approvedListings,
-  });
-  return 0;
-}
-
-if (import.meta.main) {
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error: unknown) => {
-      const known = error instanceof ConfigError || error instanceof HeaderError
-        || error instanceof HttpError || error instanceof NetworkError;
-      const name = error instanceof Error ? error.name : 'unknown';
-      console.error(known ? (error as Error).message : `Unexpected ${name}; details withheld because logs are public.`);
-      console.error(`${SHEET_LISTINGS_FILE} and the media folder were left as they were.`);
-      process.exitCode = 1;
-    },
-  );
 }
