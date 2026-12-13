@@ -31,6 +31,7 @@
   "overrides": {
     "@iconify/tools": "5.0.12",
     "svgo": "^4.1.0",
+    "css-what": "^8.1.0",
     "js-yaml": "^4.3.2"
   }
 }
