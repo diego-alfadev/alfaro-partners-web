@@ -146,7 +146,28 @@ class SimpleUploadTest(unittest.TestCase):
         self.remote('inmuebles/first-ap-l8v3/index.html')
         code,result,_=self.run_cli(options=['--office','--withdraw','first-ap-l8v3'])
         self.assertEqual((code,result['pruned']),(0,1))
-        self.assertTrue(self.written[-1].endswith('inmuebles/publicadas.json'))
+        self.assertTrue(self.written[-1].endswith('inmuebles/publicadas.nueva.json'))
+
+    def test_upload_cut_while_writing_the_record_keeps_the_old_one_readable(self):
+        self.listing('inmuebles/index.html','inmuebles/keep-ap-123456/index.html')
+        fresh=b'{"authored":[],"listings":[{"publicId":"ap-123456"}]}'
+        (self.root/'inmuebles/publicadas.json').write_bytes(fresh)
+        self.remote('inmuebles/keep-ap-123456/index.html')
+        self.s.files['/web/inmuebles/publicadas.json']=b'{"authored":["ap-123456"],"listings":[]}'
+        original=self.s.file
+        def cut(path,mode):
+            if 'publicadas' in path and 'w' in mode:
+                self.s.files[path]=b'{"auth'
+                raise OSError('connection lost')
+            return original(path,mode)
+        self.s.file=cut
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase'],result['file']),(1,'write','inmuebles/publicadas.json'))
+        self.assertEqual(upload.recorded(self.s,'/web'),{'ap-123456'})
+        self.s.file=original
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,self.s.files['/web/inmuebles/publicadas.json']),(0,fresh))
+        self.assertFalse([path for path in self.s.files if 'nueva' in path])
 
     def test_office_clears_what_an_interrupted_run_left_but_never_a_recorded_page(self):
         self.listing('inmuebles/index.html','inmuebles/keep-ap-123456/index.html','inmuebles/publicadas.json')

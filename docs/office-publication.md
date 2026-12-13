@@ -46,7 +46,7 @@ public data only. The next run reads it to know what is live, to keep the last g
 - 404 means first run: the authored baseline (`scripts/approved-listings.ts`) counts as live and nothing is withdrawn.
   If the record is lost later, pages that cannot be rebuilt make the uploader refuse, and the facts of Ibiza return to the
   ones in the code until its row is complete.
-- An unreadable record stops every run until someone restores or removes it on the server. Never edit it by hand.
+- The record is written aside and then put in place, so a cut connection cannot leave half of it. An unreadable one stops every run until someone restores or removes it on the server. Never edit it by hand.
 - Before writing, the uploader compares the server with the build and refuses to remove a recorded page it was not told
   about. A page outside the record was left by an interrupted upload and is cleaned up.
 - An interrupted upload can leave the site half updated; running it again completes it.
@@ -58,7 +58,7 @@ writes what is missing.
 
 ## Operator checks
 
-- Offline: `bun test`, `python3 -m unittest discover -s scripts/ap-ops -p 'test_*.py'`, `bun run validate:listings`.
+- Offline: `bun test --timeout 60000` (real photos need more than the default 5 seconds), `python3 -m unittest discover -s scripts/ap-ops -p 'test_*.py'`, `bun run validate:listings`.
   In a clean disposable copy with dependencies and Node from `.nvmrc`:
   `AP_OFFLINE_BUILD=1 bun test scripts/sheet-status/office-publish.test.ts --timeout 400000`. It builds the real site
   twice from synthetic rows, with no network.

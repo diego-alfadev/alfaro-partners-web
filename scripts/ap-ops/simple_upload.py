@@ -17,6 +17,7 @@ from sftp_session import http_get, open_sftp, read, require, safe_path
 
 CATALOGUE = 'inmuebles'
 PUBLISHED = CATALOGUE+'/publicadas.json'
+INCOMING = CATALOGUE+'/publicadas.nueva.json'
 PUBLIC_EXTENSIONS = {'.html','.css','.js','.mjs','.json','.xml','.txt','.svg','.png',
                      '.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf',
                      '.otf','.mp4','.webm','.mp3','.pdf','.avif','.map'}
@@ -141,6 +142,15 @@ def check_catalogue(files, sftp, root, withdrawals):
         raise Failed('catalogue-check') from exc
 
 
+def replace(sftp, written, target):
+    """A record cut short would stop every later run; a missing one only means nothing is withdrawn."""
+    try:
+        sftp.remove(target)
+    except FileNotFoundError:
+        pass
+    sftp.rename(written, target)
+
+
 def upload(files, sftp, root, http=http_get, log=print, *, withdrawals=None):
     try:
         same_root = http('index.html') == (200, read(sftp, posixpath.join(root, 'index.html')))
@@ -154,9 +164,12 @@ def upload(files, sftp, root, http=http_get, log=print, *, withdrawals=None):
     for index, name in enumerate(names, 1):
         try:
             target = safe_path(sftp, root, name, create_parents=True)
-            with sftp.file(target, 'wb') as stream:
+            written = posixpath.join(root, INCOMING) if name==PUBLISHED else target
+            with sftp.file(written, 'wb') as stream:
                 stream.set_pipelined(True)
                 stream.write(files[name])
+            if written != target:
+                replace(sftp, written, target)
         except Exception as exc:
             raise Failed('write', name) from exc
         log(f'{index}/{len(names)} {name}', flush=True)
