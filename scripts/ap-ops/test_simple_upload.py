@@ -29,13 +29,13 @@ class SimpleUploadTest(unittest.TestCase):
         self.s.file=tracked
         self.get=lambda name:(200,self.s.files.get('/web/'+name,b''))
 
-    def run_cli(self,sftp=None):
+    def run_cli(self,sftp=None,options=()):
         @contextmanager
         def session(_environ):
             yield SimpleNamespace(sftp=sftp or self.s,root='/web')
         with patch.object(upload,'open_sftp',session), patch.object(upload,'http_get',self.get), \
                 patch('sys.stdout') as output:
-            code=upload.main(['--source',str(self.root),'--apply'])
+            code=upload.main(['--source',str(self.root),'--apply',*options])
         lines=''.join(c.args[0] for c in output.write.call_args_list).strip().splitlines()
         return code,json.loads(lines[-1]),'\n'.join(lines)
 
@@ -112,6 +112,34 @@ class SimpleUploadTest(unittest.TestCase):
         self.assertNotIn('/web/inmuebles/media',self.s.dirs)
         self.assertIn('/web/inmuebles/lope-ap-1',self.s.dirs)
         self.assertEqual(self.s.files['/web/unrelated.html'],b'preserve')
+
+    def test_office_cutover_refuses_unexpected_removal_before_writing(self):
+        self.listing('inmuebles/index.html','inmuebles/new-ap-123456/index.html')
+        self.remote('inmuebles/existing-ap-1234/index.html')
+        previous=dict(self.s.files)
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase'],result['file']),
+                         (3,'withdrawal','inmuebles/existing-ap-1234/index.html'))
+        self.assertEqual(self.s.files,previous)
+        self.assertFalse(self.written)
+
+    def test_office_read_error_is_not_reported_as_a_withdrawal(self):
+        self.listing('inmuebles/index.html','inmuebles/new-ap-123456/index.html')
+        def offline(path): raise OSError(5,'NEVER-EXPOSE')
+        self.s.listdir_attr=offline
+        code,result,text=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase']),(1,'catalogue-check'))
+        self.assertNotIn('NEVER-EXPOSE',text)
+        self.assertFalse(self.written)
+
+    def test_office_allows_only_explicitly_requested_withdrawal(self):
+        self.listing('inmuebles/index.html','inmuebles/keep-ap-1234/index.html')
+        self.remote('inmuebles/keep-ap-1234/index.html','inmuebles/gone-ap-456789/index.html',
+                    'inmuebles/media/ap-456789/a.webp')
+        code,result,_=self.run_cli(options=['--office','--withdraw','gone-ap-456789'])
+        self.assertEqual((code,result['status'],result['pruned']),(0,'uploaded',2))
+        self.assertNotIn('/web/inmuebles/gone-ap-456789/index.html',self.s.files)
+        self.assertIn('/web/inmuebles/keep-ap-1234/index.html',self.s.files)
 
     def test_build_without_catalogue_prunes_nothing(self):
         self.remote('inmuebles/index.html','inmuebles/old-ap-2/index.html')

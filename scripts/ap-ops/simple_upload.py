@@ -100,13 +100,37 @@ def prune(files, sftp, root, log=print):
     return removed
 
 
-def upload(files, sftp, root, http=http_get, log=print):
+def check_catalogue(files, sftp, root, withdrawals):
+    """Compare the real listing directories before the first overwrite, not just the authored IDs."""
+    if not files.get('inmuebles/index.html') or not any(
+        re.fullmatch(r'inmuebles/[a-z0-9-]+-ap-[a-z0-9]{4,6}/index.html', name) for name in files
+    ):
+        raise Failed('catalogue-check')
+    try:
+        for entry in sftp.listdir_attr(posixpath.join(root, CATALOGUE)):
+            route = entry.filename
+            if not stat.S_ISDIR(entry.st_mode) or route.startswith('.') or route == 'media':
+                continue
+            if f'inmuebles/{route}/index.html' in files or route in withdrawals:
+                continue
+            if any(child.filename == 'index.html'
+                   for child in sftp.listdir_attr(posixpath.join(root, CATALOGUE, route))):
+                raise Failed('withdrawal', f'inmuebles/{route}/index.html')
+    except Failed:
+        raise
+    except Exception as exc:
+        raise Failed('catalogue-check') from exc
+
+
+def upload(files, sftp, root, http=http_get, log=print, *, withdrawals=None):
     try:
         same_root = http('index.html') == (200, read(sftp, posixpath.join(root, 'index.html')))
     except Exception as exc:
         raise Failed('root-check', 'index.html') from exc
     if not same_root:
         raise Failed('root-check', 'index.html')
+    if withdrawals is not None:
+        check_catalogue(files, sftp, root, withdrawals)
     names = sorted(files, key=order)
     for index, name in enumerate(names, 1):
         try:
@@ -136,7 +160,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True, help='Existing dist artifact')
     parser.add_argument('--apply', action='store_true', help='Connect and overwrite the live files')
+    parser.add_argument('--office', action='store_true', help='Check existing listing routes before writing')
+    parser.add_argument('--withdraw', action='append', default=[], metavar='ROUTE', help='Explicitly unchecked office route (requires --office)')
     args = parser.parse_args(argv)
+    if args.withdraw and (not args.office or not all(re.fullmatch(r'[a-z0-9-]+-ap-[a-z0-9]{6}', name) for name in args.withdraw)):
+        parser.error('expected --office and a generated listing route for --withdraw')
     try:
         try:
             files = collect(args.source)
@@ -147,7 +175,8 @@ def main(argv=None):
         else:
             try:
                 with open_sftp(os.environ) as session:
-                    result = upload(files, session.sftp, session.root, http_get)
+                    result = upload(files, session.sftp, session.root, http_get,
+                                    withdrawals=set(args.withdraw) if args.office else None)
             except Failed:
                 raise
             except Exception as exc:
@@ -158,7 +187,8 @@ def main(argv=None):
         cause = failure.__cause__
         result = dict(failure.report, error=type(cause).__name__ if cause else None,
                       errno=getattr(cause, 'errno', None))
-        code = 1
+        # The office run tells this refusal apart: nothing was written and the Sheet can explain it.
+        code = 3 if failure.report['phase'] == 'withdrawal' else 1
     print(json.dumps(result), flush=True)
     return code
 

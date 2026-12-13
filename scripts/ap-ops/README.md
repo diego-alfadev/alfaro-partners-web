@@ -25,13 +25,16 @@ The dependency and all transitive dependencies are hash-locked.
 
 ```sh
 python scripts/ap-ops/simple_upload.py --source dist           # offline plan
-python scripts/ap-ops/simple_upload.py --source dist --apply   # deploy job
+# Only the office workflow supplies --apply --office after validation.
+# --withdraw ROUTE may be repeated for explicitly unchecked generated routes after cutover.
 ```
 
 The apply path checks that the public `index.html` matches the remote one (the
-right document root), then overwrites each file in place, assets before pages and
+right document root). With `--office` it refuses a missing or empty catalogue or any
+existing listing directory with an index page missing from the build unless explicitly
+allowed by `--withdraw`. This check precedes all writes. It then overwrites each file in place, assets before pages and
 the sitemap last, and finally fetches every file over HTTPS to compare bytes. It
-takes no lock, so a rerun after a failure is safe.
+is not atomic. After an interrupted upload, inspect the live state before a new run.
 
 Only once every file is verified, it deletes the files under `inmuebles/` that the
 build no longer contains, and the folders left empty: that is how a withdrawn
@@ -40,9 +43,10 @@ nothing outside `inmuebles/`, and deletes nothing when the build lacks
 `inmuebles/index.html`.
 
 Root dotfiles keep the old selection: only `.htaccess` is uploaded. A failure
-prints its phase (`collect`, `connect`, `root-check`, `write`, `http-verify`,
-`prune`), the relative file, the exception class and errno; never the exception
-text.
+prints its phase (`collect`, `connect`, `root-check`, `catalogue-check`, `withdrawal`, `write`,
+`http-verify`, `prune`), the relative file, the exception class and errno; never the exception
+text. Exit code 3 means `withdrawal`: the server holds a listing the build lacks and nothing was
+written. Every other failure exits 1.
 
 The HTTP-denied `.ap-ops/` folder on IONOS is a leftover of the earlier staged
 upload; nothing writes to it any more. The webspace is 50 MB, so never stage or
