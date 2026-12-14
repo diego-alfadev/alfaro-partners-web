@@ -1,6 +1,7 @@
 import type { Google } from './google';
 import { pageUrl, type Decision, type RowPlan } from './plan';
 import { SHEET, type Build } from './publish-build';
+import { moment } from './summary';
 import { HEADERS, OPTIONAL_HEADERS, buildHeaderMap, columnLetter, describeMissing, statusText, type HeaderMap } from './rules';
 
 type Source = Pick<Google, 'batchGet' | 'batchUpdate'>;
@@ -102,11 +103,8 @@ export function roomFor(used: number, limit: number, photoBytes: number[]): numb
   return Math.max(0, Math.floor((limit - used) / Math.max(average, TYPICAL_LISTING)));
 }
 
-const moment = (now: Date) => new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Madrid' }).format(now);
 const listRows = (rows: number[]) => (rows.length ? `${rows.length} · ${rows.length === 1 ? 'fila' : 'filas'} ${rows.join(', ')}` : 'Ninguna');
 
-/** Rows 4 to 11 of the control tab. Rows 1 and 2 belong to the button (scripts/office-trigger/Office.gs). */
-const SUMMARY = "'Actualización web'!A4:B11";
 export const summaryOk = ({ plans, decision, live, catalogue, photoBytes }: Build, used: number, limit: number, now: Date): string[][] => {
   const rows = (...wanted: string[]) => plans.filter((plan) => wanted.includes(decision.outcomes.get(plan)!)).map(({ row }) => row).sort((a, b) => a - b);
   const room = roomFor(used, limit, photoBytes);
@@ -122,15 +120,3 @@ export const summaryOk = ({ plans, decision, live, catalogue, photoBytes }: Buil
     ['Publicadas sin fila en la hoja', decision.orphans.map((id) => pageUrl(live.get(id)!)).join('\n') || 'Ninguna'],
   ];
 };
-
-/** The tab is optional: without it the rows still get their answer and the run still counts. */
-export async function writeSummary(source: Source, values: string[][]): Promise<boolean> {
-  try {
-    await source.batchUpdate([{ range: SUMMARY.replace('B11', `B${3 + values.length}`), values }]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export const summaryFailed = (reason: string, now: Date) => [['Último resultado', `${reason} ${moment(now)}`]];

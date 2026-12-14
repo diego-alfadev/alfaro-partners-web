@@ -1,8 +1,8 @@
 # Office publication
 
 The office Sheet decides what the site publishes. **Each row is decided on its own:** a row with errors is
-marked as a conflict and the rest goes on. Nothing here is active until repository variable
-`AP_OFFICE_ENABLED=true` is set with explicit approval.
+marked as a conflict and the rest goes on. It is active while repository variable
+`AP_OFFICE_ENABLED` is `true`; any other value pauses every publication, pushes included.
 
 ```
 Sheet row ──► decide ──► build ──► upload ──► answer in the row + summary tab
@@ -35,7 +35,8 @@ Sheet row ──► decide ──► build ──► upload ──► answer in 
 
 Only problems that are not about one row: Google or the live site cannot be read, a Sheet column was renamed, the build fails, the
 site exceeds 45 MiB, somebody ticks or unticks a published or withdrawn row while the site is being built, the
-photos of a page in conflict are mostly gone from the server, or a live page would disappear without having been unticked. In every case the summary tab says whether the site changed.
+photos of a page in conflict are mostly gone from the server, or a live page would disappear without having been unticked. In every case the summary tab says whether the site changed; a separate job writes it when the run dies before
+reaching the Sheet (`scripts/sheet-status/summary.ts`).
 
 ## State between runs
 
