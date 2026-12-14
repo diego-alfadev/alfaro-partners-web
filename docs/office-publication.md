@@ -51,6 +51,8 @@ public data only. The next run reads it to know what is live, to keep the last g
 - Before writing, the uploader compares the server with the build and refuses to remove a recorded page it was not told
   about. A page outside the record was left by an interrupted upload and is cleaned up.
 - An interrupted upload can leave the site half updated; running it again completes it.
+- IONOS answers some requests with a passing 5xx although the file is there. Reads and the check after the upload ask
+  again for up to two minutes before calling it a failure.
 - To withdraw a page whose row was deleted, add a row with its address in `URL FINAL`, untick it and update.
 
 Answers are written after a fresh read that finds each row by its content, so rows can be sorted or edited during

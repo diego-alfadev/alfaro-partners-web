@@ -6,12 +6,14 @@ nothing outside inmuebles/ is ever deleted. A failure prints its phase, the rela
 and errno, never the exception text, host, user or remote root (logs are public).
 """
 import argparse
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
 import posixpath
 import re
 import stat
+import time
 
 from sftp_session import http_get, open_sftp, read, require, safe_path
 
@@ -142,6 +144,31 @@ def check_catalogue(files, sftp, root, withdrawals):
         raise Failed('catalogue-check') from exc
 
 
+def patient(http):
+    """IONOS answers some requests with a passing 5xx although the file is there, so those are asked again.
+
+    Every file shares the same waits: a real outage still fails in about two minutes.
+    """
+    waits = iter((2, 3, 5, 10, 15, 20, 30, 30))
+
+    def get(name):
+        while True:
+            try:
+                status, body = http(name)
+                if status < 500:
+                    return status, body
+                problem = None
+            except (OSError, HTTPException) as exc:
+                problem = exc
+            wait = next(waits, None)
+            if wait is None:
+                if problem:
+                    raise problem
+                return status, body
+            time.sleep(wait)
+    return get
+
+
 def replace(sftp, written, target):
     """A record cut short would stop every later run; a missing one only means nothing is withdrawn."""
     try:
@@ -152,6 +179,7 @@ def replace(sftp, written, target):
 
 
 def upload(files, sftp, root, http=http_get, log=print, *, withdrawals=None):
+    http = patient(http)
     try:
         same_root = http('index.html') == (200, read(sftp, posixpath.join(root, 'index.html')))
     except Exception as exc:

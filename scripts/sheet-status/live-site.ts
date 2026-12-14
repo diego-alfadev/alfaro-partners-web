@@ -9,12 +9,19 @@ export interface LiveSite {
   file(path: string): Promise<Uint8Array | null>;
 }
 
-async function get(path: string): Promise<Response> {
+/** IONOS answers some requests with a passing 5xx, so a failed read is asked again before it stops the run. */
+const WAITS = [2_000, 10_000, 30_000];
+
+async function get(path: string, waits = WAITS): Promise<Response> {
+  const [wait, ...rest] = waits;
   try {
-    return await fetch(SITE + path, { redirect: 'error', cache: 'no-store', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(45_000) });
+    const response = await fetch(SITE + path, { redirect: 'error', cache: 'no-store', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(45_000) });
+    if (response.status < 500 || wait === undefined) return response;
   } catch (error) {
-    throw new NetworkError('live site read', (error as { name?: string })?.name === 'TimeoutError');
+    if (wait === undefined) throw new NetworkError('live site read', (error as { name?: string })?.name === 'TimeoutError');
   }
+  await new Promise((resolve) => setTimeout(resolve, wait));
+  return get(path, rest);
 }
 
 export const liveSite: LiveSite = {

@@ -28,6 +28,9 @@ class SimpleUploadTest(unittest.TestCase):
             return original(path,mode)
         self.s.file=tracked
         self.get=lambda name:(200,self.s.files.get('/web/'+name,b''))
+        self.waits=[]
+        waiting=patch.object(upload.time,'sleep',self.waits.append)
+        waiting.start(); self.addCleanup(waiting.stop)
 
     def run_cli(self,sftp=None,options=()):
         @contextmanager
@@ -71,6 +74,27 @@ class SimpleUploadTest(unittest.TestCase):
         code,result,_=self.run_cli()
         self.assertEqual((code,result['phase']),(1,'http-verify'))
         self.assertEqual(result['mismatches'],[['_astro/a.css',200],['sitemap.xml',200]])
+
+    def test_passing_server_errors_are_asked_again_before_failing(self):
+        original=self.get
+        problems={'index.html':[OSError('reset')],'_astro/a.css':[(502,b''),TimeoutError('slow'),(503,b'')]}
+        def flaky(name):
+            if problems.get(name):
+                problem=problems[name].pop(0)
+                if isinstance(problem,Exception): raise problem
+                return problem
+            return original(name)
+        self.get=flaky
+        code,result,_=self.run_cli()
+        self.assertEqual((code,result['status'],len(self.waits)),(0,'uploaded',4))
+
+    def test_an_outage_fails_after_a_bounded_wait_shared_by_every_file(self):
+        original=self.get
+        self.get=lambda name: original(name) if name=='index.html' else (502,b'')
+        code,result,_=self.run_cli()
+        self.assertEqual((code,result['phase']),(1,'http-verify'))
+        self.assertEqual(result['mismatches'],[['_astro/a.css',502],['sitemap.xml',502]])
+        self.assertLessEqual(sum(self.waits),120)
 
     def test_collect_skips_root_dotfiles_but_keeps_htaccess_and_audio(self):
         (self.root/'.nojekyll').write_bytes(b'')
