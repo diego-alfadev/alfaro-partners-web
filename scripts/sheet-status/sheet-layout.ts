@@ -33,12 +33,15 @@ export const COLOURS: { word: string; background: string; text: string; meaning:
   { word: 'Lista', background: 'D0E3F5', text: '123F66', meaning: 'Tiene todo lo necesario para salir.' },
   { word: 'Retirada', background: 'E3E3E3', text: '444444', meaning: 'Ya no está en la web.' },
 ];
-const YOURS = 'FFF2CC';
+/** Strong enough to stand out from the cream stripes the Sheet already has. */
+const YOURS = 'FFD966';
 const FROM_WEB = 'E3E3E3';
+
+const HEADING = { bold: true, italic: false, fontFamily: 'Arial', fontSize: 10 };
 
 export const GUIDE = [
   'Cómo se usa',
-  '1. En «Hoja 1», rellena las columnas amarillas de la vivienda.',
+  '1. En «Hoja 1», rellena las columnas de cabecera amarilla de la vivienda.',
   '2. Marca «Publicar en web». Para retirarla, desmárcala. No hace falta borrar la fila.',
   '3. Aquí, marca «Actualizar web» una sola vez. Se desmarcará sola al enviarse.',
   '4. En unos 15 minutos, «Último resultado» tendrá una hora nueva. Si no, avisa al responsable técnico.',
@@ -95,8 +98,8 @@ export function planLayout(sheets: SheetLayout[], headerRow: unknown[]): { reque
     size(order.indexOf(header), { pixelSize: width, hiddenByUser: false });
     requests.push({ repeatCell: {
       range: { ...column(header), startRowIndex: 0, endRowIndex: 1 },
-      cell: { note, userEnteredFormat: { backgroundColor: rgb(byWeb ? FROM_WEB : YOURS), wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE' } },
-      fields: 'note,userEnteredFormat(backgroundColor,wrapStrategy,verticalAlignment)',
+      cell: { note, userEnteredFormat: { backgroundColor: rgb(byWeb ? FROM_WEB : YOURS), wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE', horizontalAlignment: 'CENTER', textFormat: HEADING } },
+      fields: 'note,userEnteredFormat(backgroundColor,wrapStrategy,verticalAlignment,horizontalAlignment,textFormat)',
     } });
   }
   summary.push('explain each web column in its header note; yellow = the office fills it, grey = the site writes it');
@@ -107,8 +110,15 @@ export function planLayout(sheets: SheetLayout[], headerRow: unknown[]): { reque
 
   const status = { ...column(HEADERS.status), startRowIndex: 1, endRowIndex };
   requests.push({ repeatCell: {
-    range: status, cell: { userEnteredFormat: { wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE' } }, fields: 'userEnteredFormat(wrapStrategy,verticalAlignment)',
+    range: { sheetId, startRowIndex: 1, endRowIndex }, cell: { userEnteredFormat: { verticalAlignment: 'MIDDLE' } }, fields: 'userEnteredFormat.verticalAlignment',
   } });
+  requests.push({ repeatCell: { range: status, cell: { userEnteredFormat: { wrapStrategy: 'WRAP' } }, fields: 'userEnteredFormat.wrapStrategy' } });
+  for (const header of [HEADERS.certificate, HEADERS.photosFolder, HEADERS.link, HEADERS.finalUrl]) {
+    requests.push({ repeatCell: {
+      range: { ...column(header), startRowIndex: 1, endRowIndex }, cell: { userEnteredFormat: { wrapStrategy: 'CLIP' } }, fields: 'userEnteredFormat.wrapStrategy',
+    } });
+  }
+  summary.push('centre every row vertically and keep long links inside their column');
   COLOURS.forEach(({ word, background, text }, index) => requests.push({ addConditionalFormatRule: { index, rule: {
     ranges: [status],
     booleanRule: {
