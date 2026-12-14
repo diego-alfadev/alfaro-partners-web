@@ -94,6 +94,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      publication: ${{ steps.publication.outcome }}
     env:
       APPLY: ${{ github.event_name == 'push' || inputs.deploy == 'true' }}
       AP_OFFICE_ENABLED: ${{ vars.AP_OFFICE_ENABLED }}
@@ -126,6 +128,7 @@ jobs:
         # The default 5 seconds are not enough for real photos on a busy runner.
         run: bun test --timeout 60000 scripts/sheet-status scripts/office-trigger scripts/size-guard.test.ts src/lib
       - name: Build from inventory and optionally publish
+        id: publication
         env:
           PUBLIC_GTAG_ID: G-08PP9575QV
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
@@ -141,3 +144,28 @@ jobs:
           else
             bun run office-publish
           fi
+
+  notice:
+    name: Tell the office when an update could not start or finish
+    # A publication step that fails explains itself in the Sheet. This covers everything around it.
+    if: >-
+      always() && github.ref == 'refs/heads/main' && vars.AP_OFFICE_ENABLED == 'true'
+      && (github.event_name == 'push' || (inputs.deploy == 'true' && inputs.operation != 'host-key'))
+      && needs.office.result != 'success' && needs.office.outputs.publication != 'failure'
+    needs: [check-helpers, office]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          AP_SHEET_ID: ${{ secrets.AP_SHEET_ID }}
+          PUBLICATION: ${{ needs.office.outputs.publication }}
+        run: bun scripts/sheet-status/summary.ts "$PUBLICATION"

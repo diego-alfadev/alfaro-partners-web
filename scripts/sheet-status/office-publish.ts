@@ -7,10 +7,11 @@ import { approvedListings } from '../approved-listings';
 import { LIMIT_BYTES, checkSize } from '../size-guard';
 import { Google, getAccessToken, loadConfig } from './google';
 import { liveSite, type LiveSite } from './live-site';
-import { SheetChanged, assertCurrent, summaryFailed, summaryOk, writeRows, writeSummary } from './office-return';
+import { SheetChanged, assertCurrent, summaryOk, writeRows } from './office-return';
 import { SITE, authoredIndex } from './plan';
 import { publishBuild, type Build, type BuildSource } from './publish-build';
 import { HeaderError } from './rules';
+import { summaryFailed, writeSummary } from './summary';
 
 const authored = authoredIndex(authoredListingEntries);
 

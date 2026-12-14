@@ -1,13 +1,13 @@
 # Request a website update from Sheets
 
-**Local source only. Nothing here installs a trigger or grants permission to publish.** The office marks **Publicar en web** on individual rows, then checks **Actualizar web** once on the separate **Actualización web** tab. Leave it checked. The private script checks every five minutes and resets the box before sending one request for the whole catalogue. A second trigger also requests an update nightly during the 03:00 hour in Madrid, even without a manual request.
+**The script here is only the source: the owner installs it by hand.** The office marks **Publicar en web** on individual rows, then checks **Actualizar web** once on the separate **Actualización web** tab. Leave it checked. The private script checks every five minutes and resets the box before sending one request for the whole catalogue. A second trigger also requests an update nightly during the 03:00 hour in Madrid, even without a manual request.
 
 | Actualización web | What it means |
 | --- | --- |
 | **Última solicitud** (B2), written by the script | GitHub accepted the request. It does **not** confirm publication. |
 | **Último resultado** and the rows below it (A4:B11), written by the [pipeline](office-publication.md) | What happened to the site, the space taken, how many listings still fit, and the rows in conflict or withdrawn. A new time here means the run finished. |
 | «No se ha podido confirmar el envío» | Ask the owner to check Actions and Apps Script executions before retrying. The script does not repeat the request by itself. |
-| No new result after 20 minutes | The run stopped before reading the Sheet. Check Actions. |
+| No new result after 20 minutes | GitHub did not run, or could not reach the Sheet either. Check Actions. |
 | Box stays ticked | Check both triggers, permissions, the control and [runtime quotas](https://developers.google.com/apps-script/guides/services/quotas). |
 
 ## Owner setup — only after separate cutover approval

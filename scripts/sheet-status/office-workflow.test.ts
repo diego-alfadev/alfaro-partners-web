@@ -2,6 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { unexplained } from './summary';
 
 test('main and office requests use one gated pipeline with no legacy uploader fallback', () => {
   const workflow = readFileSync('.github/workflows/deploy-ionos.yml', 'utf8');
@@ -17,6 +21,28 @@ test('main and office requests use one gated pipeline with no legacy uploader fa
   assert.match(status, /vars.AP_OFFICE_ENABLED/);
   // GitHub keeps one pending run per group: a status check must never displace a queued publication.
   assert.match(status, /group: sheet-status/);
+});
+
+test('a run that dies outside the publication step still reaches the Sheet, without any installed package', async () => {
+  const workflow = readFileSync('.github/workflows/deploy-ionos.yml', 'utf8');
+  const notice = workflow.slice(workflow.indexOf('\n  notice:'));
+  assert.match(notice, /always\(\)/);
+  assert.match(notice, /needs\.office\.outputs\.publication != 'failure'/);
+  assert.match(workflow, /id: publication/);
+  assert.doesNotMatch(notice, /bun install/);
+
+  const dir = await mkdtemp(join(tmpdir(), 'office-notice-'));
+  try {
+    for (const file of ['summary.ts', 'google.ts']) await cp(`scripts/sheet-status/${file}`, join(dir, file));
+    const run = spawnSync('bun', ['--no-install', join(dir, 'summary.ts'), 'skipped'], { cwd: dir, env: { PATH: process.env.PATH }, encoding: 'utf8' });
+    assert.deepEqual([run.status, run.stdout], [1, '']);
+    assert.match(run.stderr, /^The failure notice could not be written to the Sheet\.\s*$/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  assert.match(unexplained('skipped'), /La web sigue como estaba/);
+  assert.match(unexplained(''), /La web sigue como estaba/);
+  assert.match(unexplained('cancelled'), /puede haber quedado a medias/);
 });
 
 test('apply requires explicit activation on Actions main before connecting; the status check rejects unknown options', () => {
