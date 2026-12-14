@@ -29,13 +29,13 @@ class SimpleUploadTest(unittest.TestCase):
         self.s.file=tracked
         self.get=lambda name:(200,self.s.files.get('/web/'+name,b''))
 
-    def run_cli(self,sftp=None):
+    def run_cli(self,sftp=None,options=()):
         @contextmanager
         def session(_environ):
             yield SimpleNamespace(sftp=sftp or self.s,root='/web')
         with patch.object(upload,'open_sftp',session), patch.object(upload,'http_get',self.get), \
                 patch('sys.stdout') as output:
-            code=upload.main(['--source',str(self.root),'--apply'])
+            code=upload.main(['--source',str(self.root),'--apply',*options])
         lines=''.join(c.args[0] for c in output.write.call_args_list).strip().splitlines()
         return code,json.loads(lines[-1]),'\n'.join(lines)
 
@@ -112,6 +112,78 @@ class SimpleUploadTest(unittest.TestCase):
         self.assertNotIn('/web/inmuebles/media',self.s.dirs)
         self.assertIn('/web/inmuebles/lope-ap-1',self.s.dirs)
         self.assertEqual(self.s.files['/web/unrelated.html'],b'preserve')
+
+    def test_office_cutover_refuses_unexpected_removal_before_writing(self):
+        self.listing('inmuebles/index.html','inmuebles/new-ap-123456/index.html')
+        self.remote('inmuebles/existing-ap-1234/index.html')
+        previous=dict(self.s.files)
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase'],result['file']),
+                         (3,'withdrawal','inmuebles/existing-ap-1234/index.html'))
+        self.assertEqual(self.s.files,previous)
+        self.assertFalse(self.written)
+
+    def test_office_read_error_is_not_reported_as_a_withdrawal(self):
+        self.listing('inmuebles/index.html','inmuebles/new-ap-123456/index.html')
+        def offline(path): raise OSError(5,'NEVER-EXPOSE')
+        self.s.listdir_attr=offline
+        code,result,text=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase']),(1,'catalogue-check'))
+        self.assertNotIn('NEVER-EXPOSE',text)
+        self.assertFalse(self.written)
+
+    def test_office_allows_only_explicitly_requested_withdrawal(self):
+        self.listing('inmuebles/index.html','inmuebles/keep-ap-1234/index.html')
+        self.remote('inmuebles/keep-ap-1234/index.html','inmuebles/gone-ap-456789/index.html',
+                    'inmuebles/media/ap-456789/a.webp')
+        code,result,_=self.run_cli(options=['--office','--withdraw','gone-ap-456789'])
+        self.assertEqual((code,result['status'],result['pruned']),(0,'uploaded',2))
+        self.assertNotIn('/web/inmuebles/gone-ap-456789/index.html',self.s.files)
+        self.assertIn('/web/inmuebles/keep-ap-1234/index.html',self.s.files)
+
+    def test_office_can_withdraw_the_first_listing_and_records_what_is_live_last(self):
+        self.listing('inmuebles/index.html','inmuebles/new-ap-123456/index.html','inmuebles/publicadas.json','sitemap-0.xml')
+        self.remote('inmuebles/first-ap-l8v3/index.html')
+        code,result,_=self.run_cli(options=['--office','--withdraw','first-ap-l8v3'])
+        self.assertEqual((code,result['pruned']),(0,1))
+        self.assertTrue(self.written[-1].endswith('inmuebles/publicadas.nueva.json'))
+
+    def test_upload_cut_while_writing_the_record_keeps_the_old_one_readable(self):
+        self.listing('inmuebles/index.html','inmuebles/keep-ap-123456/index.html')
+        fresh=b'{"authored":[],"listings":[{"publicId":"ap-123456"}]}'
+        (self.root/'inmuebles/publicadas.json').write_bytes(fresh)
+        self.remote('inmuebles/keep-ap-123456/index.html')
+        self.s.files['/web/inmuebles/publicadas.json']=b'{"authored":["ap-123456"],"listings":[]}'
+        original=self.s.file
+        def cut(path,mode):
+            if 'publicadas' in path and 'w' in mode:
+                self.s.files[path]=b'{"auth'
+                raise OSError('connection lost')
+            return original(path,mode)
+        self.s.file=cut
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase'],result['file']),(1,'write','inmuebles/publicadas.json'))
+        self.assertEqual(upload.recorded(self.s,'/web'),{'ap-123456'})
+        self.s.file=original
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,self.s.files['/web/inmuebles/publicadas.json']),(0,fresh))
+        self.assertFalse([path for path in self.s.files if 'nueva' in path])
+
+    def test_office_clears_what_an_interrupted_run_left_but_never_a_recorded_page(self):
+        self.listing('inmuebles/index.html','inmuebles/keep-ap-123456/index.html','inmuebles/publicadas.json')
+        self.remote('inmuebles/unfinished-ap-aaaaaa/index.html','inmuebles/live-ap-l8v3/index.html','inmuebles/sale-ap-bbbbbb/index.html',
+                    'inmuebles/publicadas.json')
+        record=json.dumps({'authored':['ap-l8v3'],'listings':[{'publicId':'ap-bbbbbb'}]}).encode()
+        for withdrawn,refused in (('live-ap-l8v3','sale-ap-bbbbbb'),('sale-ap-bbbbbb','live-ap-l8v3')):
+            self.s.files['/web/inmuebles/publicadas.json']=record
+            code,result,_=self.run_cli(options=['--office','--withdraw',withdrawn])
+            self.assertEqual((code,result['file']),(3,f'inmuebles/{refused}/index.html'))
+        code,result,_=self.run_cli(options=['--office','--withdraw','live-ap-l8v3','--withdraw','sale-ap-bbbbbb'])
+        self.assertEqual((code,result['pruned']),(0,3))
+        self.s.files['/web/inmuebles/publicadas.json']=record[:20]
+        self.remote('inmuebles/other-ap-cccccc/index.html')
+        code,result,_=self.run_cli(options=['--office'])
+        self.assertEqual((code,result['phase']),(1,'catalogue-check'))
 
     def test_build_without_catalogue_prunes_nothing(self):
         self.remote('inmuebles/index.html','inmuebles/old-ap-2/index.html')

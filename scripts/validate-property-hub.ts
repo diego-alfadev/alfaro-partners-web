@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { ibizaRetiroListing } from '../src/data/listings/ibiza-retiro-ap-l8v3';
 import { ibizaListing } from '../src/data/listings/ibiza-ap-k7r2';
 import { listingImages, canPublishListing, supplierCollaborationNotice } from '../src/lib/listings';
-import { listingEntries } from '../src/data/listings';
+import { listingEntries, listingMediaDirectory, sheetListingIds, sheetPublicationIds } from '../src/data/listings';
 import { tourScripts } from '../src/data/tours';
 import { approvedListings } from './approved-listings';
 
@@ -14,6 +14,7 @@ const root = new URL('..', import.meta.url).pathname;
 assert.equal(supplierCollaborationNotice.arctempus, 'Comercialización en colaboración con Labotec Market S.L. y Arctempus.');
 for (const { listing } of listingEntries) assert.equal(listing.supplier, 'arctempus', listing.publicId);
 const hubSource = readFileSync(join(root, 'src/pages/inmuebles/[routeKey].astro'), 'utf8');
+assert.doesNotMatch(hubSource, /Tipo de superficie por (?:verificar|confirmar)/);
 assert.match(hubSource, /listing\.supplier && <p class="wrap property-contact__supplier">\{supplierCollaborationNotice\[listing\.supplier\]\}<\/p>/);
 
 // Media inventory and release gates.
@@ -23,20 +24,20 @@ assert.equal(listingImages(ibizaRetiroListing).length, 16);
 assert.equal(new Set(listingImages(ibizaRetiroListing).map(({ id }) => id)).size, 16);
 assert.equal(listingImages(ibizaListing).length, 12);
 for (const { listing, readiness } of listingEntries) {
-  assert.equal(canPublishListing(listing, readiness), approvedListings.includes(listing.publicId), listing.publicId);
+  assert.equal(canPublishListing(listing, readiness), (sheetPublicationIds ?? approvedListings).includes(listing.publicId), listing.publicId);
   assert.equal(listing.media.dossier, null);
   const images = listingImages(listing);
-  assert.deepEqual(new Set(readdirSync(join(root, 'src/assets/properties', listing.publicId))), new Set(images.flatMap(({ compact, large }) => [compact.url, large.url]).map((url) => url.split('/').at(-1)!)));
+  assert.deepEqual(new Set(readdirSync(listingMediaDirectory(listing.publicId))), new Set(images.flatMap(({ compact, large }) => [compact.url, large.url]).map((url) => url.split('/').at(-1)!)));
   for (const image of images) {
     assert.doesNotMatch(JSON.stringify(image), /lope|rueda|112503941|4\s?ci|menendez|pelayo|facade|exterior/i);
     for (const source of [image.compact, image.large]) {
-      const data = readFileSync(join(root, 'src/assets/properties', listing.publicId, source.url.split('/').at(-1)!));
+      const data = readFileSync(join(listingMediaDirectory(listing.publicId), source.url.split('/').at(-1)!));
       assert.equal(data.toString('ascii', 8, 12), 'WEBP');
       assert.doesNotMatch(data.toString('latin1'), /EXIF|XMP |ICC_PROFILE|Lope de Rueda/i);
     }
   }
-  // Every listing in the registry has a guided tour, so every hub shows the tour block.
-  assert.ok(tourScripts.some((script) => script.publicId === listing.publicId), `No guided tour for ${listing.publicId}`);
+  // Generated pages use the photo gallery, never a tour belonging to an older listing.
+  assert.equal(tourScripts.some((script) => script.publicId === listing.publicId), !sheetListingIds.has(listing.publicId));
 }
 
 // One structure for every hub: hero → introduction → data → guided tour → gallery → contact.
@@ -82,4 +83,5 @@ for (const retired of [
 ]) assert.ok(!existsSync(join(root, retired)), `Retired file is back: ${retired}`);
 assert.doesNotMatch(hub + propertyCSS, /property-tour|property-report|photographicChapters|guidedScenes|reportChapters/);
 
-console.log('Hub validated: shared section order, guided tour block for every listing, media and release gates preserved; report and in-page scene retired.');
+const tourCheck = sheetPublicationIds ? 'guided tours for authored listings' : 'guided tour block for every listing';
+console.log(`Hub validated: shared section order, ${tourCheck}, media and release gates preserved; report and in-page scene retired.`);

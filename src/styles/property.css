@@ -107,6 +107,19 @@
 .property-breadcrumb a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: .25em; }
 .property-breadcrumb a:hover { color: var(--color-gold-soft); }
 .property-breadcrumb a:focus-visible { outline: 2px solid var(--color-gold-soft); outline-offset: 3px; }
+.property-hero__notice {
+  width: max-content;
+  margin: 0 0 1rem;
+  padding: .5rem .9rem;
+  background: var(--color-obsidian-950);
+  border: var(--hairline-gold);
+  color: var(--color-gold-light);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
 .property-hero h1 {
   max-width: 14ch;
   font-size: clamp(2.6rem, 3.4vw + 1rem, 4.6rem);

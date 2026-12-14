@@ -1,4 +1,11 @@
-# Adding a listing to production
+# Adding a listing
+
+Use the [office publication checklist](office-publication.md) for Sheet-managed publication.
+The old process below only describes the pre-cutover revision; **do not use it to release a property**.
+In particular, editing the baseline allowlist is not a publication mechanism.
+
+<details>
+<summary>Historical manual release procedure (superseded)</summary>
 
 What is on `main` is what is live: a push to `main` builds the site and uploads it to IONOS.
 A listing is published only when **both keys** agree:
@@ -56,3 +63,5 @@ The office gives these in the inventory spreadsheet. Do not publish without all 
 
 Remove its `publicId` from `scripts/approved-listings.ts` and set `readiness.ready` back to `false` (or add a blocker).
 The next deploy stops generating its pages, and the upload removes their files from IONOS.
+
+</details>

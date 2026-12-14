@@ -3,6 +3,9 @@ dist/
 # generated types
 .astro/
 
+# Sheet listings and their photos, generated at build time (repo is public)
+.generated/
+
 # dependencies
 node_modules/
 

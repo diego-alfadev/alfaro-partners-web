@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { visibleListingEntries } from '../../data/listings';
 import { generatedListingEntries } from '../../data/listings/generated-batch';
-import { canPublishListing, supplierCollaborationNotice, type Listing } from '../../lib/listings';
+import { canPublishListing, marketNotice, supplierCollaborationNotice, zonePage, type Listing } from '../../lib/listings';
 import { tourScripts } from '../../data/tours';
 import { resolveShot } from '../../lib/guided-tour';
 import '../../styles/property.css';
@@ -44,7 +44,25 @@ const price = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 0,
 }).format(listing.price.amount);
 const { title: pageTitle, description: pageDescription } = listingMetadata(listing);
-const visitHref = `mailto:${listing.contact.email}?subject=${encodeURIComponent(`Solicitud de visita privada · ${listing.publicId}`)}`;
+const notice = marketNotice(listing.availability);
+const invitation = {
+  reserved: {
+    action: 'Preguntar por esta vivienda', subject: 'Consulta sobre una vivienda reservada', eyebrow: 'Reservada',
+    body: 'Esta vivienda está reservada. Escríbenos si quieres que te avisemos en caso de que vuelva a estar disponible.',
+  },
+  sold: {
+    action: 'Buscar una vivienda parecida', subject: 'Busco una vivienda parecida', eyebrow: 'Vendida',
+    body: 'Esta vivienda ya está vendida. Cuéntanos qué buscas y te ayudaremos a encontrar una parecida.',
+  },
+}[listing.availability as string] ?? {
+  action: 'Solicitar visita privada', subject: 'Solicitud de visita privada', eyebrow: 'Visita privada',
+  body: isTeamContact
+    ? 'Contacta con el equipo para consultar la disponibilidad y organizar una visita privada.'
+    : 'Es el profesional responsable de esta vivienda. Escríbele para concertar una visita privada.',
+};
+const visitHref = `mailto:${listing.contact.email}?subject=${encodeURIComponent(`${invitation.subject} · ${listing.publicId}`)}`;
+const area = listing.area.squareMeters.toLocaleString('es-ES');
+const zoneHref = zonePage(listing.location);
 const areaUnit = listing.area.measurement === 'usable'
   ? 'm² útiles'
   : listing.area.measurement === 'built' ? 'm² construidos' : 'm²';
@@ -126,16 +144,16 @@ const seoSchema = isDraft ? undefined : listingSchema(listing, pageUrl, homeUrl,
             <a href={withBase('inmuebles/')}>Inmuebles</a><span aria-hidden="true">/</span>
             <span aria-current="page">{listing.location.displayName}</span>
           </nav>
+          {notice && <p class="property-hero__notice">{notice}</p>}
           <h1 id="property-title" class="display">{listing.editorial.title}</h1>
           <dl class="property-hero__facts" aria-label="Datos principales de la vivienda">
-            <div><dt>Superficie</dt><dd>{listing.area.squareMeters} {areaUnit}</dd></div>
+            <div><dt>Superficie</dt><dd>{area} {areaUnit}</dd></div>
             <div><dt>Dormitorios</dt><dd>{listing.rooms.bedrooms}</dd></div>
             <div><dt>Baños</dt><dd>{listing.rooms.bathrooms}</dd></div>
             <div><dt>Zona</dt><dd>{listing.location.neighborhood} · {listing.location.district}</dd></div>
           </dl>
-          {listing.area.measurement === 'unspecified' && <p class="property-hero__qualification">Tipo de superficie por verificar antes de publicar.</p>}
           <div class="property-hero__actions" data-cta-location="property-hero">
-            <a class="property-action property-action--primary" href={visitHref}>Solicitar visita privada <span aria-hidden="true">↗</span></a>
+            <a class="property-action property-action--primary" href={visitHref}>{invitation.action} <span aria-hidden="true">↗</span></a>
             {tour
               ? <a class="property-action property-action--subtle" href={tourHref}>Visita guiada <span aria-hidden="true">↗</span></a>
               : <a class="property-action property-action--subtle" href="#la-vivienda">Explorar la vivienda <span aria-hidden="true">↓</span></a>}
@@ -171,8 +189,7 @@ const seoSchema = isDraft ? undefined : listingSchema(listing, pageUrl, homeUrl,
           <dl class="property-details__highlights" aria-label="Superficie y distribución">
             <div class="property-details__area">
               <dt>Superficie</dt>
-              <dd><strong>{listing.area.squareMeters}</strong><span>{areaUnit}</span></dd>
-              {listing.area.measurement === 'unspecified' && <p>Tipo de superficie por confirmar.</p>}
+              <dd><strong>{area}</strong><span>{areaUnit}</span></dd>
             </div>
             <div><dt>Dormitorios</dt><dd>{listing.rooms.bedrooms}</dd></div>
             <div><dt>Baños</dt><dd>{listing.rooms.bathrooms}</dd></div>
@@ -198,7 +215,7 @@ const seoSchema = isDraft ? undefined : listingSchema(listing, pageUrl, homeUrl,
         </div>
         <div id="ubicacion" class="property-details__location">
           <dl><div><dt>Ubicación pública</dt><dd>Barrio de {listing.location.neighborhood}, {listing.location.district} · {listing.location.city}</dd></div></dl>
-          <a href={withBase('zonas/ibiza/')}>Descubrir el barrio <span aria-hidden="true">↗</span></a>
+          {zoneHref && <a href={withBase(zoneHref)}>Descubrir el barrio <span aria-hidden="true">↗</span></a>}
         </div>
       </div>
     </section>
@@ -277,10 +294,10 @@ const seoSchema = isDraft ? undefined : listingSchema(listing, pageUrl, homeUrl,
     <section id="visita" class="property-contact property-section" aria-labelledby="contact-title" data-cta-location="property-contact">
       <div class:list={["wrap", "property-contact__grid", { "property-contact__grid--team": isTeamContact }]}>
         <div class="property-contact__copy">
-          <p class="property__eyebrow">Visita privada</p>
-          <h2 id="contact-title" class="display">{isTeamContact ? 'Conoce la vivienda con Alfaro & Partners.' : `Conoce la vivienda con ${contactFirstName}.`}</h2>
-          <p>{isTeamContact ? 'Contacta con el equipo para consultar la disponibilidad y organizar una visita privada.' : 'Es el profesional responsable de esta vivienda. Escríbele para concertar una visita privada.'}</p>
-          <a class="property-action property-action--primary" href={visitHref}>Solicitar visita privada <span aria-hidden="true">↗</span></a>
+          <p class="property__eyebrow">{invitation.eyebrow}</p>
+          <h2 id="contact-title" class="display">{listing.availability === 'sold' ? 'Encuentra la tuya con Alfaro & Partners.' : isTeamContact ? 'Conoce la vivienda con Alfaro & Partners.' : `Conoce la vivienda con ${contactFirstName}.`}</h2>
+          <p>{invitation.body}</p>
+          <a class="property-action property-action--primary" href={visitHref}>{invitation.action} <span aria-hidden="true">↗</span></a>
           <a class="property-contact__phone" href={`tel:${listing.contact.phone}`}>O llamar al {phoneLabel}</a>
         </div>
         <aside class="property-contact__agent" aria-label={isTeamContact ? 'Equipo de contacto' : 'Profesional responsable'}>

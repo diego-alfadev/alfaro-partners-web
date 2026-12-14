@@ -16,6 +16,8 @@ import stat
 from sftp_session import http_get, open_sftp, read, require, safe_path
 
 CATALOGUE = 'inmuebles'
+PUBLISHED = CATALOGUE+'/publicadas.json'
+INCOMING = CATALOGUE+'/publicadas.nueva.json'
 PUBLIC_EXTENSIONS = {'.html','.css','.js','.mjs','.json','.xml','.txt','.svg','.png',
                      '.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf',
                      '.otf','.mp4','.webm','.mp3','.pdf','.avif','.map'}
@@ -60,8 +62,9 @@ class Failed(Exception):
 
 
 def order(name):
-    # Assets precede the pages that reference them; the sitemap goes last.
-    return (2 if name.endswith('.xml') else 1 if name.endswith('.html') else 0, name)
+    # Assets precede the pages that reference them; then the sitemap. The record of what is live
+    # goes last: an interrupted upload must not claim listings the server does not have yet.
+    return (3 if name==PUBLISHED else 2 if name.endswith('.xml') else 1 if name.endswith('.html') else 0, name)
 
 
 def prune(files, sftp, root, log=print):
@@ -100,20 +103,73 @@ def prune(files, sftp, root, log=print):
     return removed
 
 
-def upload(files, sftp, root, http=http_get, log=print):
+def recorded(sftp, root):
+    """Ids the site says it publishes, or None before it first says so."""
+    try:
+        sftp.lstat(posixpath.join(root, PUBLISHED))
+    except FileNotFoundError:
+        return None
+    record=json.loads(read(sftp, posixpath.join(root, PUBLISHED)))
+    return set(record['authored'])|{listing['publicId'] for listing in record['listings']}
+
+
+def check_catalogue(files, sftp, root, withdrawals):
+    """Compare the real listing directories before the first overwrite, not just the authored IDs.
+
+    A page outside the record of what is live was left by an interrupted run and goes away with the prune.
+    """
+    if not files.get('inmuebles/index.html') or not any(
+        re.fullmatch(r'inmuebles/[a-z0-9-]+-ap-[a-z0-9]{4,6}/index.html', name) for name in files
+    ):
+        raise Failed('catalogue-check')
+    try:
+        live=recorded(sftp, root)
+        for entry in sftp.listdir_attr(posixpath.join(root, CATALOGUE)):
+            route = entry.filename
+            if not stat.S_ISDIR(entry.st_mode) or route.startswith('.') or route == 'media':
+                continue
+            if f'inmuebles/{route}/index.html' in files or route in withdrawals:
+                continue
+            known = re.search(r'(?:^|-)(ap-[a-z0-9]{4,6})$', route)
+            if live is not None and known and known.group(1) not in live:
+                continue
+            if any(child.filename == 'index.html'
+                   for child in sftp.listdir_attr(posixpath.join(root, CATALOGUE, route))):
+                raise Failed('withdrawal', f'inmuebles/{route}/index.html')
+    except Failed:
+        raise
+    except Exception as exc:
+        raise Failed('catalogue-check') from exc
+
+
+def replace(sftp, written, target):
+    """A record cut short would stop every later run; a missing one only means nothing is withdrawn."""
+    try:
+        sftp.remove(target)
+    except FileNotFoundError:
+        pass
+    sftp.rename(written, target)
+
+
+def upload(files, sftp, root, http=http_get, log=print, *, withdrawals=None):
     try:
         same_root = http('index.html') == (200, read(sftp, posixpath.join(root, 'index.html')))
     except Exception as exc:
         raise Failed('root-check', 'index.html') from exc
     if not same_root:
         raise Failed('root-check', 'index.html')
+    if withdrawals is not None:
+        check_catalogue(files, sftp, root, withdrawals)
     names = sorted(files, key=order)
     for index, name in enumerate(names, 1):
         try:
             target = safe_path(sftp, root, name, create_parents=True)
-            with sftp.file(target, 'wb') as stream:
+            written = posixpath.join(root, INCOMING) if name==PUBLISHED else target
+            with sftp.file(written, 'wb') as stream:
                 stream.set_pipelined(True)
                 stream.write(files[name])
+            if written != target:
+                replace(sftp, written, target)
         except Exception as exc:
             raise Failed('write', name) from exc
         log(f'{index}/{len(names)} {name}', flush=True)
@@ -136,7 +192,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True, help='Existing dist artifact')
     parser.add_argument('--apply', action='store_true', help='Connect and overwrite the live files')
+    parser.add_argument('--office', action='store_true', help='Check existing listing routes before writing')
+    parser.add_argument('--withdraw', action='append', default=[], metavar='ROUTE', help='Explicitly unchecked office route (requires --office)')
     args = parser.parse_args(argv)
+    if args.withdraw and (not args.office or not all(re.fullmatch(r'[a-z0-9-]+-ap-[a-z0-9]{4,6}', name) for name in args.withdraw)):
+        parser.error('expected --office and a listing route for --withdraw')
     try:
         try:
             files = collect(args.source)
@@ -147,7 +207,8 @@ def main(argv=None):
         else:
             try:
                 with open_sftp(os.environ) as session:
-                    result = upload(files, session.sftp, session.root, http_get)
+                    result = upload(files, session.sftp, session.root, http_get,
+                                    withdrawals=set(args.withdraw) if args.office else None)
             except Failed:
                 raise
             except Exception as exc:
@@ -158,7 +219,8 @@ def main(argv=None):
         cause = failure.__cause__
         result = dict(failure.report, error=type(cause).__name__ if cause else None,
                       errno=getattr(cause, 'errno', None))
-        code = 1
+        # The office run tells this refusal apart: nothing was written and the Sheet can explain it.
+        code = 3 if failure.report['phase'] == 'withdrawal' else 1
     print(json.dumps(result), flush=True)
     return code
 

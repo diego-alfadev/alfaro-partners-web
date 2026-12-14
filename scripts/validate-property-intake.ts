@@ -3,17 +3,19 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { intakeDrafts, intakeListingEntries } from '../src/data/listings/intake-batch';
 import { intakeTours } from '../src/data/tours/intake-batch';
-import { listingEntries, visibleListingEntries } from '../src/data/listings';
+import { listingEntries, sheetPublicationIds, visibleListingEntries } from '../src/data/listings';
 import { tourScripts } from '../src/data/tours';
 import { canPublishListing, listingImages } from '../src/lib/listings';
 import { resolveShot } from '../src/lib/guided-tour';
 import { approvedListings } from './approved-listings';
-assert.deepEqual(visibleListingEntries(false).map(({ listing }) => listing.publicId).sort(), [...approvedListings].sort(), 'Only explicitly approved listings reach production');
+const expectedIds = sheetPublicationIds ?? approvedListings;
+assert.deepEqual(visibleListingEntries(false).map(({ listing }) => listing.publicId).sort(), [...expectedIds].sort(), 'Only explicitly approved listings reach production');
 assert.equal(visibleListingEntries(true).length, listingEntries.length);
 for (const draft of intakeDrafts) {
   const { listing, readiness, previewEligible } = draft;
   assert.match(listing.publicId, /^ap-[a-z0-9]{4,}$/);
-  const approved = approvedListings.includes(listing.publicId);
+  const approved = expectedIds.includes(listing.publicId);
+  if (sheetPublicationIds) assert.equal(approved, false, 'Legacy intake stays out of Sheet publication');
   assert.equal(canPublishListing(listing, readiness), approved, listing.publicId);
   if (!approved) {
     assert.equal(listing.availability, 'unconfirmed');

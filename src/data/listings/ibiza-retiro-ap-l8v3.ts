@@ -1,4 +1,4 @@
-import type { Listing, ListingImage, ListingReleaseReadiness } from '../../lib/listings';
+import { countInWords, squareMeters, type Listing, type ListingCopy, type OfficeFacts, type ListingImage, type ListingReleaseReadiness } from '../../lib/listings';
 
 const mediaRoot = '/inmuebles/media/ap-l8v3';
 function image(id: string, name: string, alt: string, scene: ListingImage['scene']): ListingImage {
@@ -35,28 +35,38 @@ const reportImages: ListingImage[] = [
 // Advertised energy values were visually checked against the matching portal label;
 // neither certificate delivery nor registration is implied. Conflicting orientation
 // and community fees are omitted. Source provenance stays in the local task document.
-export const ibizaRetiroListing: Listing = {
-  publicId: 'ap-l8v3',
-  supplier: 'arctempus',
-  routeKey: 'ibiza-retiro-madrid-ap-l8v3',
-  propertyType: 'apartment', transaction: 'sale', availability: 'available',
-  location: {
-    displayName: 'Ibiza, Retiro, Madrid', neighborhood: 'Ibiza',
-    district: 'Retiro', city: 'Madrid', precision: 'neighborhood',
-  },
+const facts: OfficeFacts = {
+  availability: 'available',
   price: { amount: 1049000, currency: 'EUR' },
   area: { squareMeters: 88, measurement: 'unspecified' },
   rooms: { bedrooms: 2, bathrooms: 2 },
   energy: { rating: 'E', consumptionKwhPerSquareMeterYear: 211, emissionsKgPerSquareMeterYear: 44 },
-  editorial: {
+};
+
+export const ibizaRetiroCopy: ListingCopy = ({ area, rooms }) => {
+  const distribution = `${countInWords(rooms.bedrooms, 'dormitorio', 'dormitorios')} y ${countInWords(rooms.bathrooms, 'baño', 'baños')}`;
+  return {
     title: 'Una vivienda con isla en Ibiza, Retiro',
-    summary: '88 m², dos dormitorios y dos baños. Una cocina con isla conecta el comedor con la zona de estar.',
-    highlights: ['Cocina con isla', 'Dos dormitorios y dos baños', 'Amueblada y equipada'],
+    summary: `${squareMeters(area.squareMeters)}, ${distribution}. Una cocina con isla conecta el comedor con la zona de estar.`,
+    highlights: ['Cocina con isla', distribution.charAt(0).toUpperCase() + distribution.slice(1), 'Amueblada y equipada'],
     introduction: {
       title: 'La cocina, en el centro de la casa.',
-      body: 'La zona de día reúne cocina, comedor y estar alrededor de una isla de acabado claro y un frente de madera. El pasillo conecta este espacio con dos dormitorios y dos baños.\n\nLa vivienda se presenta amueblada y equipada, con aire acondicionado y calefacción individual de gas. El edificio dispone de ascensor y portero.',
+      body: `La zona de día reúne cocina, comedor y estar alrededor de una isla de acabado claro y un frente de madera. El pasillo conecta este espacio con ${distribution}.\n\nLa vivienda se presenta amueblada y equipada, con aire acondicionado y calefacción individual de gas. El edificio dispone de ascensor y portero.`,
     },
+  };
+};
+
+export const ibizaRetiroListing: Listing = {
+  publicId: 'ap-l8v3',
+  supplier: 'arctempus',
+  routeKey: 'ibiza-retiro-madrid-ap-l8v3',
+  propertyType: 'apartment', transaction: 'sale',
+  location: {
+    displayName: 'Ibiza, Retiro, Madrid', neighborhood: 'Ibiza',
+    district: 'Retiro', city: 'Madrid', precision: 'neighborhood',
   },
+  ...facts,
+  editorial: ibizaRetiroCopy(facts),
   features: [
     { label: 'Climatización', value: 'Aire acondicionado' },
     { label: 'Calefacción', value: 'Individual de gas' },

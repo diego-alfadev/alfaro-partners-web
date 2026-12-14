@@ -42,7 +42,12 @@ class FakeSFTP:
                   if p!=path and p.rsplit('/',1)[0]==path}
         return [SimpleNamespace(filename=c.rsplit('/',1)[1],st_mode=self.lstat(c).st_mode)
                 for c in sorted(children)]
-    def remove(self, path): del self.files[path]
+    def remove(self, path):
+        if path not in self.files: raise FileNotFoundError(errno.ENOENT, 'missing')
+        del self.files[path]
+    def rename(self, old, new):
+        if new in self.files: raise OSError('exists')
+        self.files[new]=self.files.pop(old)
     def rmdir(self, path):
         if any(p.startswith(path+'/') for p in self.dirs|set(self.files)|self.links): raise OSError('not empty')
         self.dirs.remove(path)

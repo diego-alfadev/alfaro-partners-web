@@ -1,46 +1,69 @@
-# Sheet status (office self-service, phases 2–3)
+# Sheet status (office self-service, office checks)
 
 The office keeps the inventory in a Google Sheet (tab `Hoja 1`, row 1 = headers, one property per row).
 `scripts/sheet-status/run.ts` reads that Sheet and Google Drive with a service account, decides for every
 property row what is still missing before it could be published, and, only when asked, writes a short
 Spanish status into `Estado / Respuesta web`.
 
-**It publishes nothing.** Photos are prepared by a separate step (below); the site build and IONOS upload are later phases.
+**The status command publishes nothing.** Production uses the separate [office pipeline](office-publication.md).
+When office publication is enabled, the standalone status workflow is read-only so it cannot overwrite publication results.
 
 ## Columns
 
-Headers are matched after trimming spaces. The run stops (non-zero exit, nothing written) if a required
-header is missing or appears twice.
+Headers are matched after trimming spaces (the real header is ` Link Actempus`, with a leading space). The run
+stops (non-zero exit, nothing written) if a required header is missing, or if any header it reads appears twice.
 
 | Purpose | Headers |
 |---|---|
 | Inventory | `DIRECCIÓN`, `BARRIO`, `VALOR`, `MT2`, `HABITACIONES`, `BAÑOS`, `Link Actempus` |
-| Office controls | `Publicar en web` (checkbox), `Calificación energética`, `Consumo (kWh/m² año)`, `Emisiones (kg CO₂/m² año)`, `Certificado energético (enlace)`, `Carpeta fotos web (enlace)` |
-| Output (the only column written) | `Estado / Respuesta web` |
+| Office controls | `Publicar en web` (checkbox), `Disponibilidad`, `Calificación energética`, `Consumo (kWh/m² año)`, `Emisiones (kg CO₂/m² año)`, `Certificado energético (enlace)`, `Carpeta fotos web (enlace)` |
+| Identity | `URL FINAL` |
+| Optional (absent column = no data) | `Planta`, `Ascensor`, `Terraza`, `Garage`, `Trastero`, `Orientacion`, `Porteria`, `Aire acondicionado`, `Calefaccion`, `Contacto` |
+| Output | `Estado / Respuesta web`; the office pipeline also fills a blank `URL FINAL` once |
 
-A property row is a row with a non-empty `Link Actempus`. `Disponibilidad` is not required: publication and
-availability are decoupled.
+A property row is a row with an address, a `Link Actempus`, a `URL FINAL` or a ticked box. `Disponibilidad` is required, but publication and
+availability stay decoupled: `Vendido` is shown as sold and never withdraws a page; only the checkbox does.
+
+`DIRECCIÓN` is checked but never published. `IBI`, `COMUNIDAD` and the certificate link are never read into the
+site data.
 
 ## Rules
 
-| Code | Requirement | Label in the status |
-|---|---|---|
-| `address` | `DIRECCIÓN` not empty | dirección |
-| `neighborhood` | `BARRIO` not empty | barrio |
-| `price` | `VALOR` is a number > 0 | precio |
-| `area` | `MT2` is a number > 0 | metros |
-| `rooms` | `HABITACIONES` is a number ≥ 0 | habitaciones |
-| `bathrooms` | `BAÑOS` is a number ≥ 1 | baños |
-| `energy_rating` | `Calificación energética` is A–G | calificación energética |
-| `energy_consumption` | `Consumo` is a number ≥ 0 | consumo |
-| `energy_emissions` | `Emisiones` is a number ≥ 0 | emisiones |
-| `certificate` | a Drive file link (not a folder, not in the trash) | certificado |
-| `certificate_no_access` | Drive answers 404/403 for that file | certificado sin acceso |
-| `photos_folder` | a Drive folder link (not in the trash) | carpeta de fotos |
-| `photos_folder_no_access` | Drive answers 404/403 for that folder | carpeta de fotos sin acceso |
-| `photos` | at least 5 JPEG/PNG/WebP/HEIC/HEIF images directly inside the folder | fotos (N de 5) |
+A blank cell is answered with **Falta: …**; a wrong one with **Revisa: …** and how to write it.
 
-Numbers are read unformatted, so a price typed as text (`250.000 €`) counts as missing.
+| Code | Requirement |
+|---|---|
+| `address` | `DIRECCIÓN` not empty |
+| `neighborhood`, `neighborhood_unknown` | `BARRIO` is in the barrio table below |
+| `availability` | `Disponibilidad` is Disponible, Reservado or Vendido |
+| `price`, `area` | `VALOR` between 10,000 and 100,000,000, `MT2` between 10 and 10,000 |
+| `rooms`, `bathrooms` | whole numbers, `HABITACIONES` from 0 and `BAÑOS` from 1, up to 50 |
+| `energy_rating`, `energy_consumption`, `energy_emissions` | A–G and two numbers between 0 and 5,000 |
+| `certificate`, `certificate_no_access` | a Drive file link the service account can open (not a folder, not in the trash) |
+| `photos_folder`, `photos_folder_no_access` | a Drive folder link the service account can open |
+| `photos`, `photos_produced` | at least 5 JPEG/PNG/WebP/HEIC/HEIF images directly inside the folder, and 5 that can be decoded |
+| `listing_id` | `Link Actempus` ends in a UUID, or `URL FINAL` holds a known page |
+| `final_url` | `URL FINAL` is blank or the row's own address |
+| `duplicate_id` | no other row resolves to the same listing; the answer names the other row |
+| `route_collision`, `authored` | the page is not taken by another authored listing and is approved |
+| `capacity` | the photos fit in the space left |
+
+**Authored listings.** When a row resolves to a listing already written in `src/data/listings` (for example
+`ap-l8v3`), the authored data counts: energy (rating, consumption, emissions) and photos are not required in the
+Sheet if the authored listing has them; if any energy value is filled in, the three are needed. The certificate link
+and `Disponibilidad` are still required. The Sheet controls publication and facts; the story, photos and tour stay.
+
+Barrio table (matched ignoring case, spaces and the dash style):
+
+| `BARRIO` | Neighborhood shown | District |
+|---|---|---|
+| Ibiza | Ibiza | Retiro |
+| Salamanca | Barrio de Salamanca | Salamanca |
+| Salamanca - Lista / Goya / Guindalera | Lista / Goya / Guindalera | Salamanca |
+| Goya - Recoletos | Barrio de Salamanca | Salamanca |
+
+`Goya - Recoletos` names two barrios, so only the district-wide name is certain. Anything else blocks the row.
+Numbers are read unformatted, so a price typed as text (`250.000 €`) has to be corrected.
 
 Accepted Drive links: `https://drive.google.com/file/d/<id>/...`, `https://drive.google.com/open?id=<id>`,
 `https://drive.google.com/drive/folders/<id>`, `https://drive.google.com/drive/u/0/folders/<id>`, or a bare id.
@@ -49,10 +72,12 @@ Status texts:
 
 | `Publicar en web` | Complete | Status |
 |---|---|---|
-| checked | yes | Lista para publicar. La publicación automática aún no está activa. |
-| checked | no | No puede salir en la web: falta <labels>. |
-| unchecked | yes | Lista. Marca «Publicar en web» para que salga. |
-| unchecked | no | Para publicar falta: <labels>. |
+| ticked | yes | Lista. Saldrá en la próxima actualización. |
+| ticked | no | Conflicto: no sale en la web. Falta: … Revisa: … |
+| unticked | yes | Lista. Marca «Publicar en web» para que salga. |
+| unticked | no | Sin publicar. Falta: … Revisa: … |
+
+The office pipeline adds the answers of rows that are or were [on the site](office-publication.md#what-happens-to-each-row).
 
 ## Safety
 
@@ -125,3 +150,37 @@ names, Drive ids or links.
 Known limitation: HEIC/HEIF photos are decoded with `heic-decode` (libheif compiled to WebAssembly), which drops
 the photo's colour profile. iPhone photos in Display P3 are read as sRGB and look slightly less saturated than
 on the phone. JPEG, PNG and WebP keep their profile and are converted to sRGB correctly.
+
+## From row to page
+
+`scripts/sheet-status/publish-build.ts` prepares the rows that go out for the [office pipeline](office-publication.md).
+It produces every photo into a staging folder and only then replaces `.generated/sheet-media` and
+`.generated/sheet-listings.json`, so a failed read leaves the previous ones untouched. Any site build while that file
+exists needs `AP_SHEET_MEDIA_DIR` to point at the photos.
+
+| Page field | Source |
+|---|---|
+| id and URL | the route already live for that listing; otherwise `ap-` + the first 6 hex characters of sha256(the UUID at the end of `Link Actempus`) and `<barrio>-<district>-madrid-<id>` |
+| place | the barrio table; never the raw cell |
+| price, area, rooms, energy, availability | `VALOR`, `MT2`, `HABITACIONES`, `BAÑOS`, energy columns, `Disponibilidad` |
+| constants | sale, apartment, Madrid, supplier Arctempus, area type unspecified, location precision neighborhood |
+| features | yes-like values (`Sí`, `si`, `x`, checkbox) in Ascensor, Terraza, Garage, Trastero, Porteria, Aire acondicionado, Calefaccion; `Planta` reduced to the floor (`3º D` → `3ª`, door dropped); `Orientacion` only when every word is exterior/interior or a compass point. Anything else is left out. |
+| texts and photo `alt` | templated from those facts; no claims beyond them |
+| photo scene | `circulation` for every photo, so the gallery shows one neutral "Recorrido" label instead of unchecked room names |
+| contact | the Alfaro & Partners team, or a known contact when `Contacto` names one (list in `scripts/sheet-status/listing.ts`) |
+
+When the file exists, [the Sheet catalogue](sheet-catalogue.md) selects the complete public set. Validators
+check that selection and its photos, and reject collisions and invalid drafts. Without it the original authored fixtures apply.
+
+## Size guard
+
+```bash
+bun run size-guard          # checks dist/
+bun run size-guard -- out/  # any build folder
+```
+
+Sums every file in the folder (symlinks are not followed), prints the total and the five largest top-level
+entries, and exits 1 above 45 MiB (47,185,920 bytes; IONOS gives 50 MB). The office workflow runs it in
+`deploy-ionos.yml` right after `bun run build:ionos` and before the site upload, so an oversized build fails
+the whole run and nothing reaches IONOS.
+

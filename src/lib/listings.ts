@@ -86,6 +86,35 @@ export type Listing = {
   };
 };
 
+/** What the office changes from the Sheet, also on a page whose copy, photos and tour are authored. */
+export type OfficeFacts = Pick<Listing, 'availability' | 'price' | 'area' | 'rooms' | 'energy'>;
+
+/** Authored copy that repeats facts, so a change in the Sheet never contradicts the text. */
+export type ListingCopy = (facts: OfficeFacts) => Listing['editorial'];
+
+export const factsFrom = ({ availability, price, area, rooms, energy }: Listing): OfficeFacts =>
+  ({ availability, price, area, rooms, energy });
+
+export function withFacts({ listing, copy }: { listing: Listing; copy?: ListingCopy }, facts: OfficeFacts): Listing {
+  return { ...listing, ...facts, editorial: copy?.(facts) ?? listing.editorial };
+}
+
+/** Shown over the photo, so nobody asks to visit a listing that is gone. */
+export const marketNotice = (availability: Listing['availability']): string | null =>
+  ({ reserved: 'Reservada', sold: 'Vendida' } as Partial<Record<Listing['availability'], string>>)[availability] ?? null;
+
+/** Page of the area guide that covers the listing, if there is one. */
+export function zonePage({ neighborhood, district }: Listing['location']): string | null {
+  if (neighborhood === 'Ibiza') return 'zonas/ibiza/';
+  return ({ Retiro: 'zonas/retiro/', Salamanca: 'zonas/barrio-de-salamanca/' } as Record<string, string>)[district] ?? null;
+}
+
+const NUMBERS = ['cero', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+
+/** "un baño", "tres dormitorios". */
+export const countInWords = (n: number, one: string, many: string) => `${NUMBERS[n] ?? n} ${n === 1 ? one : many}`;
+export const squareMeters = (n: number) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(n)} m²`;
+
 /** Kept outside Listing so release blockers cannot become public API fields. */
 export type ListingReleaseReadiness = {
   ready: boolean;

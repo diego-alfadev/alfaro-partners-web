@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { listingEntries, visibleListingEntries } from '../src/data/listings';
+import { listingEntries, sheetListingIds, sheetPublicationIds, visibleListingEntries } from '../src/data/listings';
 import { propertyPreviewNotices } from '../src/data/listings/preview-notices';
 import { approvedListings } from './approved-listings';
 
 // Preview copy describes remaining evidence, never changes the release decision.
-assert.deepEqual(Object.keys(propertyPreviewNotices).sort(), listingEntries.map(({ listing }) => listing.publicId).sort());
-assert.deepEqual(visibleListingEntries(false).map(({ listing }) => listing.publicId).sort(), [...approvedListings].sort());
+const previewEntries = listingEntries.filter(({ listing }) => !sheetListingIds.has(listing.publicId));
+assert.deepEqual(Object.keys(propertyPreviewNotices).sort(), previewEntries.map(({ listing }) => listing.publicId).sort());
+assert.deepEqual(visibleListingEntries(false).map(({ listing }) => listing.publicId).sort(), [...(sheetPublicationIds ?? approvedListings)].sort());
 assert.equal(visibleListingEntries(true).length, listingEntries.length);
-for (const { listing } of listingEntries) {
+for (const { listing } of previewEntries) {
   const notice = propertyPreviewNotices[listing.publicId];
   assert.ok(notice.pending.length >= 2, listing.publicId);
   assert.ok(notice.pending.some((text) => /disponibilidad/i.test(text)));
