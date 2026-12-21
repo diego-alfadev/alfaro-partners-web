@@ -1,0 +1,35 @@
+{
+  "kind": "person",
+  "category": "reforma",
+  "published": true,
+  "order": 3,
+  "name": "Santiago Martínez",
+  "title": "Reformas integrales premium",
+  "relationship": "Partner",
+  "summary": "Santiago Martínez empezó a los veinte años pintando el techo de la cocina de la vecina de sus padres y aprendió el oficio desde abajo, convencido de que cada detalle importa. Para él reformar es transformar un espacio en un lugar que inspira, y desde 1994 lo hace en obra integral y reformas premium, con la cultura del agrado como guía. Claro y directo, trabaja con clientes que se dejan guiar para llegar a un resultado que supere lo que esperaban.",
+  "cardSummary": "Desde 1994 en obra integral y reformas premium. Claro y directo, con la cultura del agrado como guía.",
+  "seoTitle": "Santiago Martínez | Reformas integrales premium | Alfaro & Partners",
+  "seoDescription": "Santiago Martínez lleva desde 1994 la obra integral y las reformas premium en Madrid. Partner de reforma de Alfaro & Partners.",
+  "quote": "Reformar no es solo construir, es crear confianza",
+  "photoAlt": "Retrato profesional de Santiago Martínez",
+  "initials": "SM",
+  "expertise": [
+    "Obra integral",
+    "Reformas premium"
+  ],
+  "responsibilities": [
+    "Obra integral y reformas premium en Madrid, desde 1994",
+    "Fundador y Director de SOFISAN S.L."
+  ],
+  "contact": {
+    "website": "https://sofisan.es"
+  },
+  "socials": [
+    {
+      "platform": "linkedin",
+      "url": "https://www.linkedin.com/in/santiago-mart%C3%ADnez-mart%C3%ADnez-74ab333a8/"
+    }
+  ],
+  "credentials": [],
+  "photo": "/images/partners/santiago-martinez.webp"
+}
