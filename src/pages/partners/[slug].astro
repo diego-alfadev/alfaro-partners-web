@@ -3,6 +3,7 @@ import type { CollectionEntry } from 'astro:content';
 import { getCollection } from 'astro:content';
 import { Icon } from 'astro-icon/components';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BUSINESS_INFO } from '../../lib/constants';
 import '../../styles/partners.css';
 
 export async function getStaticPaths() {
@@ -20,6 +21,7 @@ interface Props {
 
 const { partner } = Astro.props;
 const { data } = partner;
+const { booking } = BUSINESS_INFO;
 const basePath = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
@@ -127,11 +129,9 @@ const structuredData = {
             <p class="partner-profile__title">{data.title}</p>
           </div>
           <p class="partner-profile__summary">{data.summary}</p>
-          {data.contact?.whatsapp && (
-            <a class="btn btn--primary" href={data.contact.whatsapp} target="_blank" rel="noopener noreferrer">
-              Hablar por WhatsApp
-            </a>
-          )}
+          <a class="btn btn--primary" href={data.contact?.whatsapp ?? booking.url} target="_blank" rel="noopener noreferrer">
+            {data.contact?.whatsapp ? 'Hablar por WhatsApp' : booking.label}
+          </a>
         </div>
 
         <div class:list={["partner-profile__portrait", !data.photo && "partner-profile__portrait--placeholder"]}>
@@ -283,14 +283,16 @@ const structuredData = {
       <div class="wrap partner-profile__contact-inner">
         <div>
           <h2 id="partner-contact-title" class="display">Una conversación directa, sin presión</h2>
-          <p>Cuéntale brevemente qué necesitas y {data.name} te responderá por el canal que prioriza.</p>
+          <p>
+            {data.contact?.whatsapp
+              ? `Cuéntale brevemente qué necesitas y ${data.name} te responderá por el canal que prioriza.`
+              : `Cuéntanos brevemente qué necesitas y coordinamos la conversación con ${data.name}.`}
+          </p>
         </div>
         <div class="partner-profile__contact-actions">
-          {data.contact?.whatsapp && (
-            <a class="btn btn--primary" href={data.contact.whatsapp} target="_blank" rel="noopener noreferrer">
-              Escribir por WhatsApp
-            </a>
-          )}
+          <a class="btn btn--primary" href={data.contact?.whatsapp ?? booking.url} target="_blank" rel="noopener noreferrer">
+            {data.contact?.whatsapp ? 'Escribir por WhatsApp' : booking.label}
+          </a>
           <div class="partner-profile__socials" aria-label="Perfiles profesionales">
             {data.socials.map((social) => (
               <a href={social.url} target="_blank" rel="me noopener noreferrer" aria-label={socialLabels[social.platform]}>
