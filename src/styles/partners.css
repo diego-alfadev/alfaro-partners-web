@@ -94,14 +94,6 @@
   gap: var(--space-2);
   align-content: start;
 }
-.partner-card__relationship {
-  margin: 0;
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--color-gold-soft);
-}
 .partner-card__name {
   margin: 0;
   font-family: var(--font-display);
@@ -450,14 +442,6 @@
   gap: var(--space-3);
   max-width: 40rem;
 }
-.partner-hero__role {
-  margin: var(--space-2) 0 0;
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--color-gold-soft);
-}
 .partner-hero__title {
   margin: 0;
   font-family: var(--font-display);
@@ -727,13 +711,6 @@
   transition: border-color var(--t-fast);
 }
 .partner-other-card:hover { border-color: rgba(201, 164, 74, .48); }
-.partner-other-card__role {
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  color: var(--color-gold-soft);
-}
 .partner-other-card h3 {
   margin: 0;
   font-family: var(--font-display);

@@ -61,6 +61,12 @@ const credentialDisplayName = (name: string) => {
   return name;
 };
 
+const responsibilityDisplay = (text: string) =>
+  text.replace(
+    /Colegio Oficial de Agentes de la Propiedad Inmobiliaria de Madrid,\s*nº\s*(\d+)/,
+    'Colegio Oficial de Agentes de la Propiedad Inmobiliaria de Madrid (COAPI, nº $1)',
+  );
+
 const hasGallery = data.gallery.length > 0;
 const hasCredentials = data.credentials.length > 0;
 const isMinimalProfile = !hasGallery && !hasCredentials;
@@ -203,7 +209,7 @@ const entity = data.kind === 'person'
             <h2 class="partner-block__title">Responsabilidad y experiencia</h2>
             <ul class="partner-responsibilities">
               {data.responsibilities.map((responsibility) => (
-                <li>{responsibility}</li>
+                <li>{responsibilityDisplay(responsibility)}</li>
               ))}
             </ul>
           </div>

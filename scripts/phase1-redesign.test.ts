@@ -115,6 +115,10 @@ test('partners directory and dossiers include tracking attributes and zero eyebr
   assert.ok(lora.includes('data-cta-location="partner-footer"'), 'Expected partner-footer CTA location');
   assert.ok(lora.includes('data-contact-method="website"'), 'Expected tracked website method');
   assert.ok(lora.includes('data-contact-method="maps"'), 'Expected tracked maps method');
+  assert.ok(
+    lora.includes('Colegio Oficial de Agentes de la Propiedad Inmobiliaria de Madrid (COAPI, nº 2108)'),
+    'Expected plain-Spanish COAPI label on Lora dossier',
+  );
 
   const augusto = readDist('partners/augusto-zeolite/index.html');
   assert.ok(augusto.includes('Agente Inmobiliario Registrado (AIR)'), 'Expected plain-Spanish AIR label');
