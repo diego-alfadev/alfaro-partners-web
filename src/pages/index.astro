@@ -1,8 +1,8 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import EditorialSplit from '../components/EditorialSplit.astro';
+import { getCollection } from 'astro:content';
 import { Icon } from 'astro-icon/components';
 import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import ListingCard from '../components/property/ListingCard.astro';
 import { buildListingEntries } from '../data/listings';
 import { canPublishListing } from '../lib/listings';
@@ -10,14 +10,21 @@ import { BUSINESS_INFO } from '../lib/constants';
 import { getMediaReferences } from '../lib/mediaReferences';
 import '../styles/listings.css';
 import alfaroHero from '../assets/alfaro-hero.png';
-import despacho from '../assets/despacho.png';
 import fachadaOficina from '../assets/oficina/fachada-narvaez-31.jpg';
 import rotuloOficina from '../assets/oficina/rotulo-alfaro-partners.jpg';
 import salaOficina from '../assets/oficina/sala-narvaez-31.jpg';
+import retiroAtardecer from '../assets/rediseno/01-retiro-atardecer.png';
+import ibizaArquitectura from '../assets/rediseno/02-ibiza-arquitectura.png';
+import salamancaFachada from '../assets/rediseno/03-salamanca-fachada.png';
+import bodegonDespacho from '../assets/rediseno/04-bodegon-despacho.png';
+import dossierHerencias from '../assets/rediseno/07-dossier-herencias-obsidiana.png';
 
 const { booking, social, zones } = BUSINESS_INFO;
 const featuredReferences = getMediaReferences().filter((reference) => reference.featured).slice(0, 3);
 const homeListings = buildListingEntries().slice(0, 2);
+const partners = (await getCollection('partners', ({ data }) => data.published))
+  .sort((a, b) => a.data.order - b.data.order);
+
 const basePath = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
@@ -27,37 +34,73 @@ const formatReferenceDate = (value: string) =>
     .format(new Date(`${value}T12:00:00`))
     .replace('.', '');
 
-const services = [
+const zoneMedia = [retiroAtardecer, ibizaArquitectura, salamancaFachada];
+const zoneAlts = [
+  'Finca clásica de seis plantas al atardecer junto al Parque del Retiro en Madrid',
+  'Arquitectura residencial en ladrillo visto con ático en el barrio de Ibiza, Madrid',
+  'Fachada clásica de seis plantas y mansarda en el Barrio de Salamanca, Madrid',
+];
+
+const serviceGroups = [
   {
-    audience: 'Propietarios',
-    title: 'Venta con mandato de representación',
-    body: 'Estrategia, posicionamiento y negociación para vender bien, sin ruido y con el patrimonio protegido.',
-    featured: true,
+    id: 'propietarios',
+    heading: 'Propietarios y familias',
+    items: [
+      {
+        audience: 'Propietarios',
+        title: 'Venta con mandato de representación',
+        body: 'Estrategia, posicionamiento y negociación para vender bien, sin ruido y con el patrimonio protegido.',
+        href: '#contacto',
+        ctaLabel: 'Solicitar valoración de venta',
+        mandate: 'Representación exclusiva de la propiedad: valoración real de mercado, plan de salida discreto y negociación defendiendo precio y plazos.',
+      },
+      {
+        audience: 'Familias y herederos',
+        title: 'Herencia inmobiliaria con criterio patrimonial',
+        body: 'Valoración, alternativas y coordinación de la decisión antes de conservar, alquilar, adjudicar o vender.',
+        href: withBase('herencias-inmobiliarias/'),
+        ctaLabel: 'Ver guía de herencias',
+        mandate: 'Ordenamos la situación del inmueble heredado y las opciones de la familia antes de tomar decisiones irreversibles.',
+      },
+      {
+        audience: 'Arrendadores',
+        title: 'Gestión de alquiler con criterio',
+        body: 'Selección de perfil, revisión documental rigurosa, contratos claros y seguimiento para que el activo trabaje a tu favor.',
+        href: '#contacto',
+        ctaLabel: 'Hablar sobre alquiler',
+        mandate: 'Reducción de incidencias desde la selección del inquilino, revisión documental rigurosa y contratos claros durante toda la renta.',
+      },
+    ],
   },
   {
-    audience: 'Arrendadores',
-    title: 'Gestión de alquiler con criterio',
-    body: 'Selección de perfil, prevención de riesgos y seguimiento para que el activo trabaje a tu favor.',
-  },
-  {
-    audience: 'Compradores',
-    title: 'Personal shopper inmobiliario',
-    body: 'Búsqueda, filtro y negociación para comprar con claridad, sin presión comercial y sin sorpresas.',
-  },
-  {
-    audience: 'Inversores',
-    title: 'Análisis de capital y viabilidad',
-    body: 'Lectura real del riesgo y del retorno antes de comprometer capital en operaciones de valor.',
-  },
-  {
-    audience: 'Familias y herederos',
-    title: 'Herencia inmobiliaria con criterio patrimonial',
-    body: 'Valoración, alternativas y coordinación de la decisión antes de conservar, alquilar, adjudicar o vender.',
-  },
-  {
-    audience: 'Inquilinos',
-    title: 'Búsqueda de hogar bien representada',
-    body: 'Acompañamiento para encontrar alquiler con transparencia, contexto de mercado y defensa de tus intereses.',
+    id: 'compradores',
+    heading: 'Compradores, inversores e inquilinos',
+    items: [
+      {
+        audience: 'Compradores',
+        title: 'Personal shopper inmobiliario',
+        body: 'Búsqueda, filtro y negociación para comprar con claridad, sin presión comercial y sin sorpresas.',
+        href: withBase('partners/lora-galeva/'),
+        ctaLabel: 'Conocer a Lora Galeva',
+        mandate: 'Defensa exclusiva del comprador a través de nuestra red: filtro de mercado, análisis técnico y negociación sin conflicto de interés.',
+      },
+      {
+        audience: 'Inversores',
+        title: 'Análisis de capital y viabilidad',
+        body: 'Lectura real del riesgo y del retorno antes de comprometer capital en operaciones de valor.',
+        href: '#contacto',
+        ctaLabel: 'Planificar conversación',
+        mandate: 'Estudio de rentabilidad neta, coste de reforma y liquidez por microzona antes de emitir una oferta.',
+      },
+      {
+        audience: 'Inquilinos',
+        title: 'Búsqueda de hogar bien representada',
+        body: 'Acompañamiento para encontrar alquiler con transparencia, contexto de mercado y defensa de tus intereses.',
+        href: '#contacto',
+        ctaLabel: 'Consultar disponibilidad',
+        mandate: 'Filtrado de viviendas reales, revisión de condiciones del contrato y acompañamiento en la negociación.',
+      },
+    ],
   },
 ];
 
@@ -76,21 +119,6 @@ const pillars = [
   },
 ];
 
-const reasons = [
-  {
-    title: 'Contexto antes que prisa',
-    body: 'El mercado premia la información bien leída y castiga las decisiones tomadas por presión.',
-  },
-  {
-    title: 'Prevención antes que reparación',
-    body: 'Una mala negociación deja huella durante años. Anticipar el riesgo evita tener que corregirlo después.',
-  },
-  {
-    title: 'Representación antes que intermediación',
-    body: 'Tu tiempo y tu patrimonio necesitan a alguien que sepa cuándo avanzar y cuándo frenar.',
-  },
-];
-
 const signatureStats = [
   { value: '20+', label: 'años de trayectoria' },
   { value: 'Madrid', label: 'mercado principal' },
@@ -98,141 +126,162 @@ const signatureStats = [
 ];
 ---
 
-<BaseLayout title="Alfaro & Partners · Representación Inmobiliaria Premium">
-  <section class="hero hero--home">
-    <div class="wrap">
-      <div class="hero__grid rise">
-        <div class="hero__content">
-          <div class="hero__eyebrow-row">
-            <span class="hero__rule" aria-hidden="true"></span>
-            <span class="eyebrow">Representación inmobiliaria premium</span>
-          </div>
-          <h1 class="hero__title" style="font-family: var(--font-display);">
-            <span class="greeting">José María Alfaro</span>
-            <span>Tu patrimonio</span>
-            <span class="surname">bien representado</span>
-          </h1>
-          <p class="hero__lede hero__lede--compact">
-            Venta, compra, alquiler e inversión con una sola prioridad: proteger tus intereses con criterio y transparencia.
-          </p>
-          <div class="hero__cta">
-            <a class="btn btn--primary" href={booking.url} target="_blank" rel="noopener noreferrer">Reservar cita</a>
-            <a class="btn btn--text" href="#servicios">Ver servicios</a>
-          </div>
-        </div>
-
-        <div class="portrait hero__portrait">
-          <div class="portrait__frame portrait__frame--hero">
-            <Image src={alfaroHero} alt="José María Alfaro" width={800} height={1200} format="webp" quality={75} priority class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-            <div class="portrait__placeholder" style="display: none;">[ retrato editorial ]</div>
-          </div>
-          <div class="portrait__badge portrait__badge--hero">
-            <p class="portrait__badge-num">2004</p>
-            <div class="portrait__badge-rule"></div>
-            <p class="portrait__badge-label">trayectoria<br />profesional</p>
-          </div>
-        </div>
-      </div>
+<BaseLayout title="Alfaro & Partners · Representación Inmobiliaria en Madrid">
+  <section class="ap-home-hero" aria-labelledby="home-hero-title">
+    <div class="ap-home-hero__aura" aria-hidden="true">
+      <Image src={retiroAtardecer} alt="" width={720} height={540} format="webp" quality={65} decoding="async" />
     </div>
-  </section>
+    <svg class="ap-home-hero__monogram" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+      <path d="M28 91 47 30h10l19 61h-9l-5-17H42l-5 17h-9Zm17-25h15L53 42h-1l-7 24Z" fill="var(--color-gold)" />
+      <text x="77" y="78" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700" fill="var(--color-gold-light)">&amp;</text>
+      <path d="M86 91V30h16c10 0 17 7 17 17s-7 17-17 17h-7v27h-9Zm9-35h7c5 0 9-4 9-9s-4-9-9-9h-7v18Z" fill="var(--color-gold)" />
+    </svg>
 
-  <section class="trust-ribbon" aria-label="Entorno profesional de José María Alfaro" data-reveal>
-    <div class="wrap trust-ribbon__inner">
-      <article class="trust-ribbon__item">
-        <span class="trust-ribbon__label">FAI</span>
-        <h2>Presidencia y visión institucional</h2>
-        <p>Buenas prácticas y representación del sector desde un rol activo.</p>
-      </article>
-      <article class="trust-ribbon__item">
-        <span class="trust-ribbon__label">Operación</span>
-        <h2>Nuevo Milenio y Alquilabien</h2>
-        <p>Experiencia directa en venta, alquiler y decisiones patrimoniales complejas.</p>
-      </article>
-      <article class="trust-ribbon__item">
-        <span class="trust-ribbon__label">Madrid</span>
-        <h2>BPI Madrid y mercado local</h2>
-        <p>Lectura de barrio, contexto urbano y criterio de inversión en Madrid centro.</p>
-      </article>
-    </div>
-  </section>
-
-  <section class="section authority-teaser" id="actualidad">
-    <div class="wrap">
-      <div class="authority-teaser__shell" data-reveal>
-        <div class="authority-teaser__intro">
-          <p class="authority-teaser__label">Actualidad y medios</p>
-          <h2 class="section-head__title">Cuando el mercado necesita criterio, José María <em class="italic-gold">toma la palabra</em></h2>
-          <p class="section-head__lede section-head__lede--left">
-            Intervenciones y entrevistas que explican una posición clara sobre vivienda, regulación y la responsabilidad de representar bien.
-          </p>
-          <a class="authority-teaser__all" href={withBase('actualidad/')}>
-            Explorar actualidad
-            <Icon name="lucide:arrow-up-right" aria-hidden="true" />
+    <div class="wrap ap-home-hero__grid rise">
+      <div class="ap-home-hero__copy">
+        <h1 id="home-hero-title" class="ap-home-hero__title">
+          Tu patrimonio en Madrid, <span class="accent-gold">bien representado</span>
+        </h1>
+        <p class="ap-home-hero__lede">
+          Alfaro &amp; Partners es la firma de representación inmobiliaria liderada por José María Alfaro desde 2004.
+          Vender, heredar, alquilar o comprar defendiendo un único lado: el tuyo.
+        </p>
+        <div class="ap-home-hero__actions">
+          <a
+            class="btn btn--primary btn--lg"
+            href={booking.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-cta-location="home-hero"
+          >
+            Reservar cita de asesoría
           </a>
+          <a class="btn btn--text" href="#servicios">Ver servicios</a>
         </div>
+        <p class="ap-home-hero__note">Reserva directa en Google Calendar (se abre en nueva pestaña).</p>
 
-        <div class="authority-teaser__showcase">
-          {featuredReferences[0] && (
-            <a class="authority-feature" href={featuredReferences[0].href} target="_blank" rel="noopener noreferrer">
-              <div class="authority-feature__meta">
-                <span>{featuredReferences[0].source}</span>
-                <span>{formatReferenceDate(featuredReferences[0].publishedAt)}</span>
-              </div>
-              <h3>{featuredReferences[0].title}</h3>
-              <p>{featuredReferences[0].excerpt}</p>
-              <span class="authority-feature__action">
-                Leer intervención
-                <Icon name="lucide:arrow-up-right" aria-hidden="true" />
-              </span>
-            </a>
-          )}
+        <nav class="ap-home-hero__triage" aria-label="Accesos rápidos según tu decisión">
+          <a class="ap-triage-chip" href="#servicios-propietarios">
+            Vender o alquilar
+            <Icon name="lucide:arrow-down-right" width="15" height="15" aria-hidden="true" />
+          </a>
+          <a class="ap-triage-chip" href={withBase('herencias-inmobiliarias/')}>
+            Heredar una vivienda
+            <Icon name="lucide:arrow-right" width="15" height="15" aria-hidden="true" />
+          </a>
+          <a class="ap-triage-chip" href="#servicios-compradores">
+            Comprar o invertir
+            <Icon name="lucide:arrow-down-right" width="15" height="15" aria-hidden="true" />
+          </a>
+        </nav>
+      </div>
 
-          <div class="authority-teaser__list">
-            {featuredReferences.slice(1).map((reference) => (
-              <a class="authority-row" href={reference.href} target="_blank" rel="noopener noreferrer">
-                <div class="authority-row__meta">
-                  <span>{reference.source}</span>
-                  <span>{formatReferenceDate(reference.publishedAt)}</span>
-                </div>
-                <h3>{reference.title}</h3>
-                <p>{reference.excerpt}</p>
-                <Icon name="lucide:arrow-up-right" aria-hidden="true" />
-              </a>
-            ))}
-          </div>
+      <div class="ap-home-hero__media">
+        <div class="ap-home-hero__portrait-wrap">
+          <Image
+            src={alfaroHero}
+            alt="José María Alfaro, director de Alfaro & Partners"
+            width={800}
+            height={1200}
+            format="webp"
+            quality={80}
+            priority
+            class="portrait-cutout"
+          />
+        </div>
+        <div class="ap-home-hero__since">
+          <p class="ap-home-hero__since-year">2004</p>
+          <p class="ap-home-hero__since-text">
+            Trayectoria profesional de José María Alfaro representando patrimonio en Madrid
+          </p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section services-overview" id="servicios">
-    <div class="wrap">
-      <EditorialSplit class="services-overview__layout" sticky data-reveal>
-        <div slot="heading" class="services-overview__intro">
-          <h2 class="section-head__title services-overview__title">¿Qué decisión tienes delante?</h2>
-          <p class="section-head__lede section-head__lede--left">
-            Cada servicio parte de una posición distinta. Todos comparten el mismo mandato: defender tu interés.
-          </p>
-          <blockquote class="services-overview__statement">
-            Una sola parte representada: <em>la tuya.</em>
-          </blockquote>
-        </div>
+  <section class="ap-proof-ribbon" aria-label="Respaldo institucional y operativo" data-reveal>
+    <div class="wrap ap-proof-ribbon__grid">
+      <article class="ap-proof-ribbon__item">
+        <span class="ap-proof-ribbon__tag">Institucional</span>
+        <h2>Federación de Asociaciones Inmobiliarias (FAI)</h2>
+        <p>Presidencia activa impulsando buenas prácticas y representación independiente del sector.</p>
+      </article>
+      <article class="ap-proof-ribbon__item">
+        <span class="ap-proof-ribbon__tag">Operación</span>
+        <h2>Nuevo Milenio y Alquilabien</h2>
+        <p>Experiencia directa en compraventa, alquiler y decisiones patrimoniales complejas.</p>
+      </article>
+      <article class="ap-proof-ribbon__item">
+        <span class="ap-proof-ribbon__tag">Mercado local</span>
+        <h2>Bolsa de Propiedades Inmobiliarias de Madrid (BPI Madrid)</h2>
+        <p>Lectura de barrio, colaboración entre firmas y criterio de inversión en Madrid centro.</p>
+      </article>
+    </div>
+  </section>
 
-        <div slot="content" class="services-list">
-          {services.map((service) => (
-            <article class:list={["service-panel", service.featured && "service-panel--featured"]}>
-              <span class="service-panel__audience">{service.audience}</span>
-              <div>
-                <h3>{service.title}</h3>
-                <p>{service.body}</p>
+  <section class="section" id="servicios" aria-labelledby="servicios-title">
+    <div class="wrap">
+      <div class="ap-section-head" data-reveal>
+        <h2 id="servicios-title" class="ap-section-head__title">¿Qué decisión tienes delante?</h2>
+        <p class="ap-section-head__lede">
+          Cada servicio parte de una posición distinta. Todos comparten el mismo mandato: defender tu interés sin conflicto de partes.
+        </p>
+      </div>
+
+      <div class="ap-services-grid" data-reveal>
+        <div class="ap-service-groups">
+          {serviceGroups.map((group) => (
+            <div id={`servicios-${group.id}`}>
+              <h3 class="ap-service-group__title">{group.heading}</h3>
+              <div class="ap-service-list">
+                {group.items.map((service) => (
+                  <a
+                    class="ap-service-row"
+                    href={service.href}
+                    data-mandate-title={service.title}
+                    data-mandate-body={service.mandate}
+                    data-mandate-href={service.href}
+                    data-mandate-cta={service.ctaLabel}
+                  >
+                    <div>
+                      <span class="ap-service-row__audience">{service.audience}</span>
+                      <h4>{service.title}</h4>
+                      <p>{service.body}</p>
+                    </div>
+                    <span class="ap-service-row__arrow" aria-hidden="true">
+                      <Icon name="lucide:arrow-right" width="18" height="18" />
+                    </span>
+                  </a>
+                ))}
               </div>
-              <span class="service-panel__mark" aria-hidden="true">
-                <Icon name="lucide:arrow-right" />
-              </span>
-            </article>
+            </div>
           ))}
         </div>
-      </EditorialSplit>
+
+        <aside class="ap-services-aside" aria-label="Detalle del mandato seleccionado">
+          <div class="feathered-media ap-services-still">
+            <Image
+              src={bodegonDespacho}
+              alt="Plano geométrico, escalímetro de latón y cuaderno sobre mesa de trabajo"
+              width={768}
+              height={576}
+              format="webp"
+              quality={80}
+              decoding="async"
+              loading="lazy"
+            />
+          </div>
+          <div class="ap-mandate-box" id="live-mandate" aria-live="polite">
+            <p class="ap-mandate-box__label">Una sola parte representada: la tuya</p>
+            <h3 class="ap-mandate-box__title" data-mandate-out-title>{serviceGroups[0].items[0].title}</h3>
+            <p class="ap-mandate-box__body" data-mandate-out-body>{serviceGroups[0].items[0].mandate}</p>
+            <a class="ap-mandate-box__link" href={serviceGroups[0].items[0].href} data-mandate-out-link>
+              <span data-mandate-out-cta>{serviceGroups[0].items[0].ctaLabel}</span>
+              <Icon name="lucide:arrow-right" width="16" height="16" aria-hidden="true" />
+            </a>
+          </div>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -252,140 +301,257 @@ const signatureStats = [
     </section>
   )}
 
-  <section class="section inheritance-insight" id="herencias">
+  <section class="section" id="partners" aria-labelledby="home-partners-title">
     <div class="wrap">
-      <div class="inheritance-insight__shell surface surface--deep" data-reveal>
-        <div class="inheritance-insight__intro">
-          <p class="eyebrow">Herencias inmobiliarias</p>
-          <h2 class="section-head__title inheritance-insight__title">
+      <div class="ap-partners-bridge__head" data-reveal>
+        <div class="ap-section-head" style="margin-bottom: 0;">
+          <h2 id="home-partners-title" class="ap-section-head__title">Una firma, una red de especialistas</h2>
+          <p class="ap-section-head__lede">
+            Cuando la operación requiere comprador dedicado, reforma integral o acompañamiento adicional, coordinamos especialistas independientes de confianza.
+          </p>
+        </div>
+        <a class="btn btn--ghost" href={withBase('partners/')}>
+          Ver red de partners
+          <Icon name="lucide:arrow-right" width="16" height="16" aria-hidden="true" />
+        </a>
+      </div>
+
+      <div class="ap-partners-bridge__grid" data-reveal>
+        {partners.map(({ id, data }) => {
+          const firstName = data.name.split(' ')[0];
+          const isSoftSides = id === 'santiago-martinez';
+          return (
+            <article class="ap-partner-teaser">
+              <div class="ap-partner-teaser__media ap-partner-teaser__media--photo">
+                {data.photo ? (
+                  <img
+                    src={withBase(data.photo)}
+                    alt={data.photoAlt ?? data.name}
+                    width="761"
+                    height="1279"
+                    loading="lazy"
+                    decoding="async"
+                    class:list={['portrait-cutout', isSoftSides && 'portrait-cutout--soft-sides']}
+                  />
+                ) : (
+                  <span aria-hidden="true">{data.initials}</span>
+                )}
+              </div>
+              <div class="ap-partner-teaser__body">
+                <p class="ap-partner-teaser__role">{data.relationship}</p>
+                <h3 class="ap-partner-teaser__name">{data.name}</h3>
+                <p class="ap-partner-teaser__title">{data.title}</p>
+              </div>
+              <a class="ap-partner-teaser__link" href={withBase(`partners/${id}/`)}>
+                Ver ficha de {firstName}
+                <Icon name="lucide:arrow-right" width="16" height="16" aria-hidden="true" />
+              </a>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="herencias" aria-labelledby="home-herencias-title">
+    <div class="wrap">
+      <div class="ap-herencias__shell" data-reveal>
+        <div class="ap-herencias__copy">
+          <h2 id="home-herencias-title" class="ap-herencias__title">
             Una vivienda heredada no pide prisa. Pide criterio.
           </h2>
-          <p class="section-head__lede section-head__lede--left">
+          <p class="ap-herencias__lede">
             Antes de aceptar, adjudicar, conservar, alquilar o vender, conviene entender el activo y proteger la decisión de la familia.
           </p>
-          <a class="inheritance-insight__link" href={withBase('herencias-inmobiliarias/')}>
-            Ver guía de herencias inmobiliarias
-            <Icon name="lucide:arrow-up-right" aria-hidden="true" />
-          </a>
-        </div>
-
-        <div class="inheritance-insight__preview" aria-label="Qué incluye la guía de herencias inmobiliarias">
-          <p class="inheritance-insight__preview-label">Una guía para ordenar</p>
-          <ul>
-            <li>La situación del inmueble</li>
-            <li>El valor fiscal y de mercado</li>
-            <li>Las alternativas para la familia</li>
+          <ul class="ap-herencias__pillars" aria-label="Qué ordena la guía de herencias">
+            <li>La situación jurídica y física del inmueble</li>
+            <li>El valor fiscal y de mercado real</li>
+            <li>Las alternativas viables para la familia</li>
           </ul>
-          <p class="inheritance-insight__preview-note">La representación inmobiliaria aporta lectura de activo, mercado y estrategia a una decisión que no debería tomarse con urgencia.</p>
+          <div class="ap-herencias__actions">
+            <a
+              class="btn btn--ghost"
+              href={withBase('downloads/guia-herencias-inmobiliarias.pdf')}
+              download
+            >
+              <Icon name="lucide:download" width="16" height="16" aria-hidden="true" />
+              Descargar guía en PDF
+            </a>
+            <a class="btn btn--text" href={withBase('herencias-inmobiliarias/')}>
+              Ver guía completa
+              <Icon name="lucide:arrow-right" width="16" height="16" aria-hidden="true" />
+            </a>
+          </div>
+          <p class="ap-herencias__disclaimer">
+            Esta guía orienta la decisión inmobiliaria y la coordinación familiar; no sustituye asesoramiento jurídico ni fiscal especializado.
+          </p>
+        </div>
+
+        <div class="feathered-media ap-herencias__media">
+          <Image
+            src={dossierHerencias}
+            alt="Dossier abierto de herencias inmobiliarias con plano, cinta azul marino y sello de latón"
+            width={768}
+            height={576}
+            format="webp"
+            quality={80}
+            decoding="async"
+            loading="lazy"
+          />
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section signature" id="firma">
+  <section class="section" id="zonas" aria-labelledby="home-zonas-title">
     <div class="wrap">
-      <div class="signature__shell surface" data-reveal>
-        <div class="signature__grid">
-          <div class="portrait signature__portrait">
-            <div class="portrait__frame portrait__frame--signature">
-              <Image src={despacho} alt="Despacho y firma de José María Alfaro" width={800} height={1200} format="webp" quality={75} decoding="async" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-              <div class="portrait__placeholder" style="display: none;">[ firma y despacho ]</div>
-            </div>
-          </div>
-
-          <div class="signature__content">
-            <p class="signature__quote" style="font-family: var(--font-display);">
-              El rigor profesional y la ética son la base de cualquier decisión que <em class="italic-gold">proteja tu patrimonio</em>.
-            </p>
-            <p class="signature__attribution">José María Alfaro</p>
-
-            <div class="signature__stats" aria-label="Datos de trayectoria">
-              {signatureStats.map((item) => (
-                <div class="signature__stat">
-                  <strong>{item.value}</strong>
-                  <span>{item.label}</span>
-                </div>
-              ))}
-            </div>
-
-            <div class="split__pillars signature__pillars">
-              {pillars.map((pillar) => (
-                <div class="pillar">
-                  <div>
-                    <h4>{pillar.title}</h4>
-                    <p>{pillar.body}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section conviction">
-    <div class="wrap conviction__grid" data-reveal>
-      <div class="conviction__content">
-        <h2 class="section-head__title conviction__title">Cerrar no basta. Hay que <em class="italic-gold">decidir bien</em>.</h2>
-        <p class="section-head__lede section-head__lede--left">
-          La velocidad sirve de poco si el resultado no protege tu posición, tu tiempo y tu patrimonio.
-        </p>
-      </div>
-
-      <div class="conviction__panel surface surface--deep">
-        <ul class="conviction__list">
-          {reasons.map((reason) => (
-            <li>
-              <strong>{reason.title}</strong>
-              <span>{reason.body}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section class="section districts" id="zonas">
-    <div class="wrap">
-      <div class="districts__intro" data-reveal>
-        <h2 class="section-head__title">Madrid centro, barrio a barrio</h2>
-        <p class="section-head__lede section-head__lede--left districts__lede">
+      <div class="ap-section-head" data-reveal>
+        <h2 id="home-zonas-title" class="ap-section-head__title">Madrid centro, barrio a barrio</h2>
+        <p class="ap-section-head__lede">
           Retiro, Ibiza y Barrio de Salamanca no se leen igual. Cada zona exige una estrategia distinta de entrada, salida y negociación.
         </p>
       </div>
 
-      <div class="districts__grid" data-reveal>
+      <div class="ap-zones-grid" data-reveal>
         {zones.map((zone, index) => (
-          <a class={`district-card district-card--${index + 1}`} href={withBase(zone.href)}>
-            <span class="district-card__kicker">Madrid centro</span>
-            <h3>{zone.title}</h3>
-            <p>{zone.description}</p>
-            <span class="district-card__link">Explorar zona</span>
+          <a class="ap-zone-card" href={withBase(zone.href)}>
+            <div class="ap-zone-card__media">
+              <Image
+                src={zoneMedia[index]}
+                alt={zoneAlts[index]}
+                width={index === 0 ? 768 : 640}
+                height={index === 0 ? 576 : 480}
+                format="webp"
+                quality={80}
+                decoding="async"
+                loading="lazy"
+              />
+            </div>
+            <div class="ap-zone-card__body">
+              <div>
+                <span class="ap-zone-card__kicker">Madrid centro</span>
+                <h3>{zone.title}</h3>
+                <p>{zone.description}</p>
+              </div>
+              <span class="ap-zone-card__cta">
+                Explorar {zone.name}
+                <Icon name="lucide:arrow-right" width="16" height="16" aria-hidden="true" />
+              </span>
+            </div>
           </a>
         ))}
       </div>
     </div>
   </section>
 
-  <section class="cta" id="contacto" data-reveal>
-    <div class="wrap wrap--narrow">
-      <span class="eyebrow">Comienza aquí</span>
-      <h2 class="cta__title" style="font-family: var(--font-display);">Reserva una conversación con <em class="italic-gold">criterio</em></h2>
-      <p class="cta__lede">Treinta minutos para ordenar la decisión antes de mover tu patrimonio.</p>
-      <div class="cta__office" aria-label="El despacho en Narváez 31">
-        <div class="cta__office-strip">
-          <Image src={fachadaOficina} alt="Fachada de Alfaro & Partners en la calle Narváez" width={480} height={403} format="webp" quality={75} decoding="async" loading="lazy" />
-          <Image src={rotuloOficina} alt="Rótulo de Alfaro & Partners en el interior del despacho" width={480} height={298} format="webp" quality={75} decoding="async" loading="lazy" />
-          <Image src={salaOficina} alt="Sala del despacho de Alfaro & Partners" width={480} height={607} format="webp" quality={75} decoding="async" loading="lazy" />
+  <section class="section" id="firma" aria-labelledby="home-firma-title">
+    <div class="wrap ap-firm-grid" data-reveal>
+      <div class="ap-firm__media">
+        <Image
+          src={salaOficina}
+          alt="Sala de reuniones del despacho de Alfaro & Partners en la calle Narváez, 31"
+          width={800}
+          height={600}
+          format="webp"
+          quality={80}
+          decoding="async"
+          loading="lazy"
+        />
+      </div>
+
+      <div class="ap-firm__copy">
+        <h2 id="home-firma-title" class="ap-section-head__title">Cerrar no basta. Hay que decidir bien.</h2>
+        <blockquote class="ap-firm__quote">
+          «El rigor profesional y la ética son la base de cualquier decisión que proteja tu patrimonio.»
+        </blockquote>
+        <p class="ap-firm__attribution">José María Alfaro · Narváez 31, Madrid</p>
+
+        <div class="ap-firm__stats" aria-label="Datos de trayectoria">
+          {signatureStats.map((item) => (
+            <div class="ap-firm__stat">
+              <strong>{item.value}</strong>
+              <span>{item.label}</span>
+            </div>
+          ))}
         </div>
-        <p class="cta__office-caption">Narváez 31, Madrid</p>
+
+        <div class="ap-firm__pillars">
+          {pillars.map((pillar) => (
+            <div class="ap-firm__pillar">
+              <h3>{pillar.title}</h3>
+              <p>{pillar.body}</p>
+            </div>
+          ))}
+        </div>
       </div>
-      <div class="cta__buttons">
-        <a class="btn btn--primary btn--lg" href={booking.url} target="_blank" rel="noopener noreferrer">Reservar cita</a>
-        <a class="btn btn--ghost btn--lg" href={social.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+    </div>
+  </section>
+
+  <section class="section" id="actualidad" aria-labelledby="home-actualidad-title">
+    <div class="wrap">
+      <div class="ap-actualidad__head" data-reveal>
+        <div class="ap-section-head" style="margin-bottom: 0;">
+          <h2 id="home-actualidad-title" class="ap-section-head__title">Actualidad y medios</h2>
+          <p class="ap-section-head__lede">
+            Intervenciones y entrevistas sobre vivienda, regulación y la responsabilidad de representar bien.
+          </p>
+        </div>
+        <a class="btn btn--ghost" href={withBase('actualidad/')}>
+          Explorar actualidad
+          <Icon name="lucide:arrow-up-right" width="16" height="16" aria-hidden="true" />
+        </a>
       </div>
-      <p class="cta__note">Reserva online directa o primer contacto por WhatsApp, según el punto en el que estés.</p>
+
+      <div class="ap-actualidad__list" data-reveal>
+        {featuredReferences.map((reference) => (
+          <a class="ap-actualidad-item" href={reference.href} target="_blank" rel="noopener noreferrer">
+            <div class="ap-actualidad-item__meta">
+              <span>{reference.source}</span>
+              <span class="tabular">{formatReferenceDate(reference.publishedAt)}</span>
+            </div>
+            <h3>{reference.title}</h3>
+            <p>{reference.excerpt}</p>
+            <span class="ap-actualidad-item__link">
+              Leer intervención
+              <Icon name="lucide:arrow-up-right" width="15" height="15" aria-hidden="true" />
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="ap-contact-band" id="contacto" aria-labelledby="home-contacto-title" data-reveal>
+    <div class="wrap ap-contact-band__inner">
+      <div class="ap-contact-band__head">
+        <h2 id="home-contacto-title" class="ap-contact-band__title">Reserva una conversación con criterio</h2>
+        <p class="ap-contact-band__lede">
+          Treinta minutos para ordenar la decisión antes de mover tu patrimonio, en nuestro despacho de Narváez 31 o por videollamada.
+        </p>
+      </div>
+
+      <div class="ap-office-strip" aria-label="El despacho en Narváez 31, Madrid">
+        <div class="ap-office-strip__item">
+          <Image src={fachadaOficina} alt="Fachada de Alfaro & Partners en la calle Narváez, 31" width={640} height={480} format="webp" quality={80} decoding="async" loading="lazy" />
+        </div>
+        <div class="ap-office-strip__item">
+          <Image src={rotuloOficina} alt="Rótulo interior de Alfaro & Partners" width={640} height={480} format="webp" quality={80} decoding="async" loading="lazy" />
+        </div>
+        <div class="ap-office-strip__item">
+          <Image src={salaOficina} alt="Sala del despacho de Alfaro & Partners en Retiro" width={640} height={480} format="webp" quality={80} decoding="async" loading="lazy" />
+        </div>
+      </div>
+
+      <div class="ap-contact-band__actions" data-cta-location="home-footer">
+        <a class="btn btn--ghost btn--lg" href={booking.url} target="_blank" rel="noopener noreferrer">
+          Reservar cita
+        </a>
+        <a class="btn btn--ghost btn--lg" href={social.whatsapp} target="_blank" rel="noopener noreferrer">
+          <Icon name="simple-icons:whatsapp" width="16" height="16" aria-hidden="true" />
+          WhatsApp
+        </a>
+        <p class="ap-contact-band__caption">Calle de Narváez, 31 · 28009 Madrid · Google Calendar (nueva pestaña)</p>
+      </div>
     </div>
   </section>
 
@@ -395,17 +561,35 @@ const signatureStats = [
 
     if (!reduceMotion && 'IntersectionObserver' in window) {
       document.documentElement.classList.add('reveal-ready');
-
       const observer = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           entry.target.classList.add('is-visible');
           observer.unobserve(entry.target);
         });
-      }, { threshold: 0.14 });
+      }, { threshold: 0.12 });
 
       revealItems.forEach((item) => observer.observe(item));
     }
+
+    const serviceRows = document.querySelectorAll<HTMLAnchorElement>('.ap-service-row[data-mandate-title]');
+    const outTitle = document.querySelector('[data-mandate-out-title]');
+    const outBody = document.querySelector('[data-mandate-out-body]');
+    const outLink = document.querySelector<HTMLAnchorElement>('[data-mandate-out-link]');
+    const outCta = document.querySelector('[data-mandate-out-cta]');
+
+    const updateMandate = (row: HTMLAnchorElement) => {
+      if (!outTitle || !outBody || !outLink || !outCta) return;
+      outTitle.textContent = row.dataset.mandateTitle ?? '';
+      outBody.textContent = row.dataset.mandateBody ?? '';
+      outLink.href = row.dataset.mandateHref ?? '#contacto';
+      outCta.textContent = row.dataset.mandateCta ?? 'Solicitar información';
+    };
+
+    serviceRows.forEach((row) => {
+      row.addEventListener('mouseenter', () => updateMandate(row));
+      row.addEventListener('focus', () => updateMandate(row));
+    });
   </script>
 </BaseLayout>
 
