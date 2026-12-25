@@ -104,9 +104,9 @@ h1,h2,h3,h4 { margin: 0; font-weight: 400; text-wrap: balance; }
 .prose p:last-child { margin-bottom: 0; }
 
 /* =============================================================================
-   OBSIDIANA · SUPERFICIE LIMPIA (sin feTurbulence ni feDisplacementMap)
-   Gradientes radiales suaves sobre navy #0d1322 para máximo rendimiento móvil
-   y legibilidad AA/AAA detrás de titulares.
+   OBSIDIANA · TEXTURA KINTSUGI (sin feTurbulence ni feDisplacementMap)
+   Vetas orgánicas de oro trazadas en SVG vectorial sobre base navy obsidiana:
+   fluido en móvil (60 fps), cero grano dentado y continuidad en toda la página.
    ============================================================================= */
 
 .obsidian {
@@ -114,32 +114,43 @@ h1,h2,h3,h4 { margin: 0; font-weight: 400; text-wrap: balance; }
   isolation: isolate;
   background-color: var(--color-obsidian-900);
   background-image:
-    radial-gradient(ellipse 68% 52% at 18% 6%,  rgba(128,158,200,.09), transparent 68%),
-    radial-gradient(ellipse 58% 48% at 86% 90%, rgba(201,164,74,.055), transparent 70%),
-    linear-gradient(172deg, #0b101f 0%, #0d1322 44%, #080d1a 100%);
+    radial-gradient(ellipse 70% 54% at 18% 6%,  rgba(128,158,200,.1), transparent 68%),
+    radial-gradient(ellipse 62% 52% at 86% 88%, rgba(201,164,74,.08), transparent 70%),
+    radial-gradient(ellipse 110% 90% at 50% 50%, transparent 38%, rgba(4,6,13,.38) 100%),
+    linear-gradient(170deg, #0b101f 0%, #0d1322 44%, #080d1a 100%);
 }
 
 .obsidian::before,
 .obsidian::after {
-  content: none;
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-bg);
 }
 
-/* Variantes — modulan la atmósfera sin añadir filtros SVG pesados */
-.obsidian--quiet {
+.obsidian::before {
   background-image:
-    radial-gradient(ellipse 60% 45% at 22% 10%, rgba(128,158,200,.05), transparent 68%),
-    linear-gradient(172deg, #0b101f 0%, #0d1322 50%, #090e1b 100%);
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='2400' height='2400' viewBox='0 0 2400 2400'><defs><linearGradient id='k1' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' stop-color='%238a6e2f' stop-opacity='0'/><stop offset='18%25' stop-color='%23a8862f' stop-opacity='0.52'/><stop offset='46%25' stop-color='%23efdc9a' stop-opacity='0.9'/><stop offset='66%25' stop-color='%23c9a44a' stop-opacity='0.72'/><stop offset='88%25' stop-color='%238a6e2f' stop-opacity='0.38'/><stop offset='100%25' stop-color='%238a6e2f' stop-opacity='0'/></linearGradient><linearGradient id='k2' x1='100%25' y1='0%25' x2='0%25' y2='100%25'><stop offset='0%25' stop-color='%238a6e2f' stop-opacity='0'/><stop offset='26%25' stop-color='%23c9a44a' stop-opacity='0.62'/><stop offset='54%25' stop-color='%23efdc9a' stop-opacity='0.82'/><stop offset='80%25' stop-color='%238a6e2f' stop-opacity='0.35'/><stop offset='100%25' stop-color='%238a6e2f' stop-opacity='0'/></linearGradient><linearGradient id='k3' x1='0%25' y1='100%25' x2='100%25' y2='0%25'><stop offset='0%25' stop-color='%238a6e2f' stop-opacity='0'/><stop offset='38%25' stop-color='%23c9a44a' stop-opacity='0.58'/><stop offset='72%25' stop-color='%23efdc9a' stop-opacity='0.7'/><stop offset='100%25' stop-color='%238a6e2f' stop-opacity='0'/></linearGradient></defs><g fill='none' stroke-linecap='round' stroke-linejoin='round'><g opacity='0.22' stroke-width='4'><path d='M-60,410 C210,380 390,468 620,452 C840,436 1020,342 1260,398 C1510,456 1730,548 1980,486 C2160,442 2290,464 2460,430' stroke='url(%23k1)'/><path d='M2460,1180 C2170,1135 1960,1245 1710,1230 C1450,1214 1230,1085 960,1148 C680,1214 450,1302 210,1248 C90,1220 10,1232 -60,1216' stroke='url(%23k2)'/><path d='M-60,1960 C230,1904 470,2018 760,1992 C1020,1968 1260,1858 1530,1924 C1800,1990 2080,2068 2460,1996' stroke='url(%23k1)'/><path d='M1680,-40 C1695,120 1620,255 1698,392 C1762,504 1664,650 1712,796 C1758,936 1648,1082 1710,1230' stroke='url(%23k3)'/></g><path d='M-60,410 C210,380 390,468 620,452 C840,436 1020,342 1260,398 C1510,456 1730,548 1980,486 C2160,442 2290,464 2460,430' stroke='url(%23k1)' stroke-width='1.35'/><path d='M2460,1180 C2170,1135 1960,1245 1710,1230 C1450,1214 1230,1085 960,1148 C680,1214 450,1302 210,1248 C90,1220 10,1232 -60,1216' stroke='url(%23k2)' stroke-width='1.2'/><path d='M-60,1960 C230,1904 470,2018 760,1992 C1020,1968 1260,1858 1530,1924 C1800,1990 2080,2068 2460,1996' stroke='url(%23k1)' stroke-width='1.15'/><path d='M1680,-40 C1695,120 1620,255 1698,392 C1762,504 1664,650 1712,796 C1758,936 1648,1082 1710,1230' stroke='url(%23k3)' stroke-width='1.0' opacity='0.88'/><path d='M620,452 C682,535 748,608 796,704 C824,758 866,790 932,818' stroke='url(%23k1)' stroke-width='0.8' opacity='0.78'/><path d='M1260,398 C1314,328 1384,264 1468,236' stroke='url(%23k2)' stroke-width='0.75' opacity='0.72'/><path d='M1980,486 C2065,574 2144,648 2254,678' stroke='url(%23k3)' stroke-width='0.72' opacity='0.68'/><path d='M960,1148 C906,1046 842,970 742,922' stroke='url(%23k2)' stroke-width='0.78' opacity='0.72'/><path d='M1710,1230 C1638,1346 1592,1478 1518,1592 C1482,1648 1446,1696 1392,1744' stroke='url(%23k3)' stroke-width='0.82' opacity='0.74'/><path d='M420,1282 C368,1384 342,1486 286,1580 C244,1650 184,1704 112,1738' stroke='url(%23k1)' stroke-width='0.75' opacity='0.68'/><path d='M760,1992 C838,2096 916,2174 1034,2218' stroke='url(%23k2)' stroke-width='0.75' opacity='0.66'/><path d='M1530,1924 C1612,1842 1692,1774 1802,1746' stroke='url(%23k3)' stroke-width='0.7' opacity='0.65'/><path d='M260,82 C340,146 432,198 548,220 C618,234 676,268 726,312' stroke='url(%23k2)' stroke-width='0.68' opacity='0.6'/></g></svg>");
+  background-size: 2400px 2400px;
+  background-position: center top;
+  background-repeat: repeat-y;
+  mix-blend-mode: screen;
+  opacity: .52;
 }
-.obsidian--rich {
+
+.obsidian::after {
   background-image:
-    radial-gradient(ellipse 62% 52% at 78% 18%, rgba(201,164,74,.11), transparent 64%),
-    radial-gradient(ellipse 70% 58% at 18% 82%, rgba(110,142,190,.09), transparent 68%),
-    linear-gradient(168deg, #0b101f 0%, #0d1322 42%, #070c18 100%);
+    radial-gradient(ellipse 46% 36% at 72% 24%, rgba(201,164,74,.055), transparent 72%),
+    radial-gradient(ellipse 52% 42% at 24% 62%, rgba(128,158,200,.06), transparent 74%),
+    radial-gradient(ellipse 48% 34% at 62% 86%, rgba(201,164,74,.045), transparent 72%);
+  opacity: .75;
 }
-.obsidian--flat {
-  background-image: none;
-  background-color: var(--color-obsidian-900);
-}
+
+/* Variantes — modulan la presencia de las vetas kintsugi */
+.obsidian--quiet::before { opacity: .24; }
+.obsidian--rich::before { opacity: .68; background-size: 1600px 1600px; }
+.obsidian--flat::before { opacity: 0; }
 
 /* Vidriera elevada · superficies sobre obsidiana */
 .surface {
@@ -3474,12 +3485,57 @@ body {
 .ap-home-hero {
   position: relative;
   overflow: clip;
-  padding-top: calc(var(--header-h) + clamp(2rem, 4vw, 3.5rem));
-  padding-bottom: clamp(2.5rem, 4vw, 3.75rem);
+  padding-top: calc(var(--header-h) + clamp(2.5rem, 4.5vw, 4rem));
+  padding-bottom: clamp(2.75rem, 4.5vw, 4rem);
+  border-bottom: var(--hairline);
   background:
-    radial-gradient(ellipse 52% 68% at 78% 42%, rgba(201,164,74,.11), transparent 68%),
+    radial-gradient(ellipse 52% 68% at 78% 42%, rgba(201,164,74,.12), transparent 68%),
     transparent;
 }
+.ap-hero-monogram-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ap-hero-monogram {
+  width: 72px;
+  height: 70px;
+  overflow: visible;
+}
+.ap-hero-monogram path {
+  fill: var(--color-offwhite);
+  fill-opacity: 1;
+  stroke: var(--color-gold);
+  stroke-width: 1.15;
+  stroke-opacity: .34;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ap-hero-monogram path,
+  .ap-hero-monogram.is-replaying path {
+    fill-opacity: 0;
+    stroke: var(--color-gold-light);
+    stroke-opacity: 1;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: apMonoDraw 1050ms var(--ease-out) forwards, apMonoFill 720ms var(--ease-out) 640ms forwards;
+  }
+  .ap-hero-monogram path:nth-child(2),
+  .ap-hero-monogram.is-replaying path:nth-child(2) {
+    animation-delay: 180ms, 820ms;
+  }
+  .ap-hero-monogram path:nth-child(3),
+  .ap-hero-monogram.is-replaying path:nth-child(3) {
+    animation-delay: 340ms, 980ms;
+  }
+}
+@keyframes apMonoDraw { to { stroke-dashoffset: 0; } }
+@keyframes apMonoFill { to { fill-opacity: 1; stroke: var(--color-gold); stroke-opacity: .34; } }
 .ap-home-hero__aura {
   position: absolute;
   inset: 0 0 0 42%;
@@ -3497,12 +3553,12 @@ body {
 }
 .ap-home-hero__monogram {
   position: absolute;
-  right: clamp(-2rem, 4vw, 3rem);
+  right: clamp(-1rem, 4vw, 3rem);
   top: 50%;
   transform: translateY(-50%);
-  width: clamp(18rem, 34vw, 30rem);
+  width: clamp(18rem, 32vw, 28rem);
   height: auto;
-  opacity: .045;
+  opacity: .06;
   pointer-events: none;
   z-index: 0;
 }
@@ -3608,7 +3664,7 @@ body {
 /* Institutional ribbon */
 .ap-proof-ribbon {
   border-block: var(--hairline);
-  background: rgba(7, 12, 24, .55);
+  background: rgba(7, 12, 24, .48);
 }
 .ap-proof-ribbon__grid {
   display: grid;
@@ -3801,20 +3857,30 @@ body {
 .ap-partners-bridge__grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1.25rem, 2.5vw, 2.25rem);
+  gap: var(--space-4);
 }
 .ap-partner-teaser {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: var(--space-4);
-  padding-bottom: var(--space-5);
-  border-bottom: var(--hairline-strong);
+  align-items: center;
+  padding: var(--space-4);
+  border: var(--hairline-strong);
+  background: rgba(18, 24, 42, .62);
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.ap-partner-teaser:hover {
+  border-color: rgba(201, 164, 74, .45);
+  background: rgba(18, 24, 42, .78);
 }
 .ap-partner-teaser__media {
+  width: 96px;
   aspect-ratio: 4 / 5;
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse 75% 65% at 50% 45%, rgba(25,34,54,.9), var(--color-obsidian-950) 80%);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse 75% 65% at 50% 42%, rgba(25,34,54,.92), var(--color-obsidian-950) 82%);
 }
 .ap-partner-teaser__media--photo img {
   width: 100%;
@@ -3822,36 +3888,32 @@ body {
   object-fit: cover;
   object-position: center top;
 }
-.ap-partner-teaser__body {
+.ap-partner-teaser__content {
   display: grid;
-  gap: var(--space-2);
-  align-content: start;
-}
-.ap-partner-teaser__role {
-  margin: 0;
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  color: var(--color-gold-soft);
+  gap: var(--space-1);
+  min-width: 0;
 }
 .ap-partner-teaser__name {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.45rem;
+  font-size: 1.15rem;
+  line-height: 1.22;
   color: var(--color-offwhite);
 }
 .ap-partner-teaser__title {
   margin: 0;
-  font-size: .9375rem;
+  font-size: .8125rem;
+  line-height: 1.4;
   color: var(--color-mist);
 }
 .ap-partner-teaser__link {
+  margin-top: var(--space-1);
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: var(--space-2);
-  font-size: .875rem;
+  font-size: .8125rem;
   font-weight: 500;
   color: var(--color-gold-light);
 }
@@ -4120,10 +4182,10 @@ body {
 }
 
 /* Final office strip + CTA */
-.ap-contact-band {
+  .ap-contact-band {
   padding-block: clamp(3.5rem, 6vw, 5.5rem);
   border-top: var(--hairline);
-  background: radial-gradient(ellipse 65% 60% at 50% 0%, rgba(201,164,74,.08), transparent 72%), var(--color-obsidian-950);
+  background: radial-gradient(ellipse 65% 60% at 50% 0%, rgba(201,164,74,.08), transparent 72%), rgba(7, 12, 24, .52);
 }
 .ap-contact-band__inner {
   display: grid;
@@ -4215,4 +4277,13 @@ body {
   .ap-home-hero__portrait-wrap { width: min(100%, 19rem); }
   .ap-home-hero__since { width: min(100%, 19rem); }
   .ap-herencias__shell { padding: var(--space-5); }
+}
+
+@media (max-width: 420px) {
+  .ap-partner-teaser {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+  .ap-partner-teaser__media { width: 80px; }
 }

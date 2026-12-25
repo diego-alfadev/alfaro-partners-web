@@ -51,15 +51,16 @@ test('JSON-LD @graph has zero duplicate @id on Home, Partners, and all partner d
   }
 });
 
-test('desktop nav marks aria-current="page" on active sections', () => {
+test('desktop nav marks aria-current="page" on active sections and omits Herencias', () => {
   const cases = [
     { page: 'partners/index.html', hrefNeedle: 'partners/" aria-current="page"' },
-    { page: 'herencias-inmobiliarias/index.html', hrefNeedle: 'herencias-inmobiliarias/" aria-current="page"' },
+    { page: 'actualidad/index.html', hrefNeedle: 'actualidad/" aria-current="page"' },
     { page: 'zonas/index.html', hrefNeedle: 'zonas/" aria-current="page"' },
   ];
   for (const { page, hrefNeedle } of cases) {
     const nav = extractDesktopNav(readDist(page));
     assert.ok(nav.includes(hrefNeedle), `Expected ${hrefNeedle} inside desktop nav on ${page}`);
+    assert.equal(nav.includes('herencias-inmobiliarias/'), false, `Desktop nav on ${page} must omit Herencias`);
   }
 });
 
@@ -93,7 +94,11 @@ test('homepage satisfies Variante A content, copy, accessibility, and CTA requir
   assert.match(html, /revisión documental rigurosa, contratos claros/i);
   assert.equal(/contratos bien blindados/i.test(html), false, 'Forbidden phrase found on homepage');
   assert.equal(html.includes('class="eyebrow"'), false, 'Homepage must have zero eyebrow classes');
-  assert.ok(html.includes('downloads/guia-herencias-inmobiliarias.pdf'), 'Expected direct PDF download link');
+  assert.equal(html.includes('downloads/guia-herencias-inmobiliarias.pdf'), false, 'Homepage must keep Herencias PDF behind the Herencias page');
+  assert.ok(html.includes('herencias-inmobiliarias/'), 'Homepage must link to the Herencias page');
+  assert.ok(readDist('herencias-inmobiliarias/index.html').includes('downloads/guia-herencias-inmobiliarias.pdf'), 'Herencias page must offer PDF download');
+  assert.ok(html.includes('viewBox="0 0 104.15306 100.81369"'), 'Expected official A&P monogram viewBox in homepage hero');
+  assert.ok(html.includes('pathLength="1"'), 'Expected traced monogram pathLength="1" in homepage hero');
   assert.ok(html.includes('data-cta-location="home-hero"'), 'Expected home-hero CTA location');
   assert.ok(html.includes('data-cta-location="mobile-bar"'), 'Expected mobile-bar CTA location');
   assert.ok(html.includes('id="mobile-drawer"'), 'Expected native mobile dialog drawer');
@@ -133,9 +138,14 @@ test('built assets exclude Variante B 3D props and heavy SVG turbulence filters'
 
   const cssFiles = assets.filter((name) => name.endsWith('.css'));
   assert.ok(cssFiles.length >= 1, 'Expected built CSS files in dist/_astro');
+  let sawKintsugi = false;
   for (const file of cssFiles) {
     const css = readFileSync(join(astroDir, file), 'utf8');
+    if (css.includes('.obsidian:before') || css.includes('.obsidian::before')) {
+      if (css.includes('data:image/svg+xml')) sawKintsugi = true;
+    }
     assert.equal(css.includes('feTurbulence'), false, `${file} must not contain feTurbulence`);
     assert.equal(css.includes('feDisplacementMap'), false, `${file} must not contain feDisplacementMap`);
   }
+  assert.equal(sawKintsugi, true, 'Expected vector kintsugi SVG veins on .obsidian::before');
 });
