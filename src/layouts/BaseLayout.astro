@@ -63,7 +63,12 @@ const homeUrl = new URL(basePath, siteOrigin).toString();
 const isPngImage = imageUrl.endsWith('.png');
 const googleTagId = import.meta.env.PROD && !robots.startsWith('noindex') ? analytics.googleTagId : undefined;
 const hasListings = buildListingEntries().length > 0;
-const inListings = cleanPath(path).startsWith('inmuebles');
+const route = cleanPath(path);
+const inListings = route.startsWith('inmuebles');
+const inPartners = route.startsWith('partners');
+const inHerencias = route.startsWith('herencias-inmobiliarias');
+const inZonas = route.startsWith('zonas');
+const inActualidad = route.startsWith('actualidad');
 
 // SEO hardening (SDD alfaro-seo-hardening, Phase 6a): one @graph per page,
 // linked via @id references instead of the previous two disconnected
@@ -182,7 +187,8 @@ const schema = {
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
   <title>{title}</title>
   <meta name="description" content={description} />
   <meta name="robots" content={robots} />
@@ -237,41 +243,76 @@ const schema = {
   <script type="application/ld+json" set:html={JSON.stringify(schema)} />
 </head>
 <body class="obsidian">
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
   <header class="site-header">
     <div class="site-header__inner wrap">
-      <a href={withBase('')} class="brand" aria-label="Alfaro & Partners">
+      <a href={withBase('')} class="brand" aria-label="Alfaro & Partners · Inicio">
         <img class="brand__logo" src={withBase('images/logo-blanco.svg')} alt="Alfaro & Partners" width="718" height="99">
       </a>
       <nav class="nav" aria-label="Principal">
-        <a class="nav__link" href={withBase('#firma')}>La Firma</a>
         <a class="nav__link" href={withBase('#servicios')}>Servicios</a>
+        <a class="nav__link" href={withBase('partners/')} aria-current={inPartners ? 'page' : undefined}>Partners</a>
+        <a class="nav__link" href={withBase('herencias-inmobiliarias/')} aria-current={inHerencias ? 'page' : undefined}>Herencias</a>
+        <a class="nav__link" href={withBase('zonas/')} aria-current={inZonas ? 'page' : undefined}>Zonas</a>
         {hasListings && <a class="nav__link" href={withBase('inmuebles/')} aria-current={inListings ? 'page' : undefined}>Inmuebles</a>}
-          <a class="nav__link" href={withBase('actualidad/')}>Actualidad</a>
-        <a class="nav__link" href={withBase('zonas/')}>Zonas</a>
-        <a class="nav__link" href={withBase('partners/')}>Partners</a>
-        <a class="nav__link" href={withBase('#contacto')}>Contacto</a>
+        <a class="nav__link" href={withBase('#firma')}>La Firma</a>
       </nav>
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-navigation">
+      <button
+        class="nav-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="mobile-drawer"
+        aria-haspopup="dialog"
+        data-drawer-open
+      >
         <span>Menú</span>
         <span class="nav-toggle__icon" aria-hidden="true"><span></span><span></span></span>
       </button>
-      <a class="btn btn--ghost header-cta" href={booking.url} target="_blank" rel="noopener noreferrer">Reservar Cita</a>
-      <nav id="mobile-navigation" class="nav-panel" aria-label="Principal móvil" hidden>
-        <div class="nav-panel__inner wrap">
-          <a class="nav-panel__link" href={withBase('#firma')}>La Firma</a>
-          <a class="nav-panel__link" href={withBase('#servicios')}>Servicios</a>
-          {hasListings && <a class="nav-panel__link" href={withBase('inmuebles/')} aria-current={inListings ? 'page' : undefined}>Inmuebles</a>}
-          <a class="nav-panel__link" href={withBase('actualidad/')}>Actualidad</a>
-          <a class="nav-panel__link" href={withBase('zonas/')}>Zonas</a>
-          <a class="nav-panel__link" href={withBase('partners/')}>Partners</a>
-          <a class="nav-panel__link" href={withBase('#contacto')}>Contacto</a>
-          <a class="btn btn--ghost nav-panel__cta" href={booking.url} target="_blank" rel="noopener noreferrer">Reservar Cita</a>
-        </div>
-      </nav>
+      <a
+        class="btn btn--ghost header-cta"
+        href={booking.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-cta-location="header"
+      >
+        Reservar cita
+      </a>
     </div>
   </header>
 
-  <main>
+  <dialog id="mobile-drawer" class="ap-drawer" aria-label="Menú principal">
+    <div class="ap-drawer__panel">
+      <div class="ap-drawer__head">
+        <a href={withBase('')} class="brand" aria-label="Alfaro & Partners · Inicio">
+          <img class="brand__logo" src={withBase('images/logo-blanco.svg')} alt="Alfaro & Partners" width="718" height="99">
+        </a>
+        <button class="ap-drawer__close" type="button" aria-label="Cerrar menú" data-drawer-close autofocus>
+          <Icon name="lucide:x" width="20" height="20" aria-hidden="true" />
+        </button>
+      </div>
+      <nav class="ap-drawer__nav" aria-label="Principal móvil">
+        <a class="ap-drawer__link" href={withBase('#servicios')}>Servicios</a>
+        <a class="ap-drawer__link" href={withBase('partners/')} aria-current={inPartners ? 'page' : undefined}>Partners</a>
+        <a class="ap-drawer__link" href={withBase('herencias-inmobiliarias/')} aria-current={inHerencias ? 'page' : undefined}>Herencias</a>
+        <a class="ap-drawer__link" href={withBase('zonas/')} aria-current={inZonas ? 'page' : undefined}>Zonas</a>
+        {hasListings && <a class="ap-drawer__link" href={withBase('inmuebles/')} aria-current={inListings ? 'page' : undefined}>Inmuebles</a>}
+        <a class="ap-drawer__link" href={withBase('actualidad/')} aria-current={inActualidad ? 'page' : undefined}>Actualidad</a>
+        <a class="ap-drawer__link" href={withBase('#firma')}>La Firma</a>
+      </nav>
+      <div class="ap-drawer__actions" data-cta-location="header-drawer">
+        <a class="btn btn--primary" href={booking.url} target="_blank" rel="noopener noreferrer">
+          Reservar cita
+        </a>
+        <a class="btn btn--ghost" href={social.whatsapp} target="_blank" rel="noopener noreferrer">
+          <Icon name="simple-icons:whatsapp" width="16" height="16" aria-hidden="true" />
+          <span>WhatsApp directo</span>
+        </a>
+        <p class="ap-drawer__note">La cita se reserva en Google Calendar (nueva pestaña).</p>
+      </div>
+    </div>
+  </dialog>
+
+  <main id="main-content" tabindex="-1">
     <slot />
   </main>
 
@@ -287,10 +328,10 @@ const schema = {
           <p class="site-footer__heading">Explorar</p>
           <div class="site-footer__links">
             <a href={withBase('#servicios')}>Servicios</a>
-            <a href={withBase('actualidad/')}>Actualidad</a>
-            <a href={withBase('herencias-inmobiliarias/')}>Herencias inmobiliarias</a>
-            <a href={withBase('zonas/')}>Zonas</a>
-            <a href={withBase('partners/')}>Partners</a>
+            <a href={withBase('actualidad/')} aria-current={inActualidad ? 'page' : undefined}>Actualidad</a>
+            <a href={withBase('herencias-inmobiliarias/')} aria-current={inHerencias ? 'page' : undefined}>Herencias inmobiliarias</a>
+            <a href={withBase('zonas/')} aria-current={inZonas ? 'page' : undefined}>Zonas</a>
+            <a href={withBase('partners/')} aria-current={inPartners ? 'page' : undefined}>Partners</a>
             <a href={booking.url} target="_blank" rel="noopener noreferrer">Reservar cita</a>
           </div>
         </div>
@@ -355,43 +396,65 @@ const schema = {
     </div>
   </footer>
 
-  <a class="float-wa" href={social.whatsapp} aria-label="WhatsApp" target="_blank" rel="noopener noreferrer">
+  <a class="float-wa" href={social.whatsapp} aria-label="WhatsApp" target="_blank" rel="noopener noreferrer" data-cta-location="floating-whatsapp">
     <Icon name="simple-icons:whatsapp" />
   </a>
 
-  <script>
-    const header = document.querySelector('.site-header');
-    const navToggle = document.querySelector('.nav-toggle');
-    const navPanel = document.querySelector('#mobile-navigation');
+  <div class="mobile-sticky-bar" role="region" aria-label="Acciones rápidas de contacto" data-cta-location="mobile-bar">
+    <a class="btn btn--primary mobile-sticky-bar__primary" href={booking.url} target="_blank" rel="noopener noreferrer">
+      Reservar cita
+    </a>
+    <a class="btn btn--ghost mobile-sticky-bar__secondary" href={social.whatsapp} target="_blank" rel="noopener noreferrer">
+      <Icon name="simple-icons:whatsapp" width="16" height="16" aria-hidden="true" />
+      <span>WhatsApp</span>
+    </a>
+  </div>
 
-    const setNavigationOpen = (open) => {
-      if (!(navToggle instanceof HTMLButtonElement) || !(navPanel instanceof HTMLElement)) return;
-      navToggle.setAttribute('aria-expanded', String(open));
-      navPanel.hidden = !open;
+  <script>
+    const navToggle = document.querySelector<HTMLButtonElement>('[data-drawer-open]');
+    const drawer = document.querySelector<HTMLDialogElement>('#mobile-drawer');
+    const drawerClose = drawer?.querySelector<HTMLButtonElement>('[data-drawer-close]');
+
+    const syncDrawerAria = (open: boolean) => {
+      navToggle?.setAttribute('aria-expanded', String(open));
       document.body.classList.toggle('nav-open', open);
     };
 
+    const closeDrawer = (restoreFocus = false) => {
+      if (!drawer || !drawer.open) return;
+      drawer.close();
+      if (restoreFocus) navToggle?.focus();
+    };
+
     navToggle?.addEventListener('click', () => {
-      setNavigationOpen(navToggle.getAttribute('aria-expanded') !== 'true');
+      if (!drawer) return;
+      if (drawer.open) {
+        closeDrawer(true);
+      } else {
+        drawer.showModal();
+        syncDrawerAria(true);
+      }
     });
 
-    navPanel?.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => setNavigationOpen(false));
+    drawerClose?.addEventListener('click', () => closeDrawer(true));
+
+    drawer?.addEventListener('close', () => syncDrawerAria(false));
+
+    drawer?.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeDrawer(true);
     });
 
-    document.addEventListener('click', (event) => {
-      if (navToggle?.getAttribute('aria-expanded') !== 'true') return;
-      if (event.target instanceof Node && !header?.contains(event.target)) setNavigationOpen(false);
+    drawer?.addEventListener('click', (event) => {
+      if (event.target === drawer) closeDrawer(true);
     });
 
-    document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || navToggle?.getAttribute('aria-expanded') !== 'true') return;
-      setNavigationOpen(false);
-      if (navToggle instanceof HTMLButtonElement) navToggle.focus();
+    drawer?.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => closeDrawer(false));
     });
 
-    window.matchMedia('(min-width: 1201px)').addEventListener('change', (event) => {
-      if (event.matches) setNavigationOpen(false);
+    window.matchMedia('(min-width: 1121px)').addEventListener('change', (event) => {
+      if (event.matches) closeDrawer(false);
     });
 
     // GA4 lead tracking: one delegated capture-phase listener covers every
@@ -422,17 +485,6 @@ const schema = {
       // and the partner profiles now add their own, none of them is a client
       // asking for representation either. They still get recorded, just under an
       // event that is not marked as a key event in GA4.
-      const intent =
-        url.hostname === 'calendar.app.google' ? ['generate_lead', 'booking'] :
-        url.hostname === 'wa.me' || url.hostname === 'api.whatsapp.com' ? ['generate_lead', 'whatsapp'] :
-        url.protocol === 'tel:' ? ['generate_lead', 'phone'] :
-        url.protocol === 'mailto:' ? ['contact_click', 'email'] :
-        null;
-
-      if (!intent) return;
-
-      const [defaultEvent, method] = intent;
-
       // Three different things travel on the same WhatsApp link, and the URL
       // cannot tell them apart, so the markup has to. Without this, every
       // professional offering their services and every visitor contacting a
@@ -440,6 +492,31 @@ const schema = {
       // with traffic that is not a client asking for representation.
       const scope = link.closest('[data-lead-kind]');
       const leadKind = scope?.getAttribute('data-lead-kind');
+
+      const isMapsHost =
+        url.hostname === 'maps.app.google' ||
+        url.hostname === 'maps.google.com' ||
+        url.hostname === 'goo.gl' ||
+        ((url.hostname === 'google.com' || url.hostname === 'www.google.com') && url.pathname.startsWith('/maps'));
+      const isExternalHttp =
+        (url.protocol === 'https:' || url.protocol === 'http:') &&
+        url.origin !== window.location.origin;
+      const partnerContactMethod =
+        link.getAttribute('data-contact-method') ||
+        (isMapsHost ? 'maps' : isExternalHttp ? 'website' : null);
+
+      const intent =
+        url.hostname === 'calendar.app.google' ? ['generate_lead', 'booking'] :
+        url.hostname === 'wa.me' || url.hostname === 'api.whatsapp.com' ? ['generate_lead', 'whatsapp'] :
+        url.protocol === 'tel:' ? ['generate_lead', 'phone'] :
+        url.protocol === 'mailto:' ? ['contact_click', 'email'] :
+        leadKind === 'partner-contact' && partnerContactMethod ? ['partner_contact', partnerContactMethod] :
+        null;
+
+      if (!intent) return;
+
+      const [defaultEvent, method] = intent;
+
       const eventName =
         leadKind === 'partner' ? 'partner_application' :
         leadKind === 'partner-contact' ? 'partner_contact' :
