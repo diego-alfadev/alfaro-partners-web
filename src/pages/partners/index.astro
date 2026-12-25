@@ -7,11 +7,12 @@ import '../../styles/partners.css';
 
 const partners = (await getCollection('partners', ({ data }) => data.published))
   .sort((a, b) => a.data.order - b.data.order);
+
 const basePath = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
 const withBase = (value: string) => `${basePath}${value.replace(/^\/+/, '')}`;
-const siteOrigin = Astro.site ?? new URL('https://alfaropartners.es');
+const siteOrigin = Astro.site ?? new URL(BUSINESS_INFO.site.origin);
 const pageUrl = new URL(`${basePath}partners/`, siteOrigin).toString();
 const homeUrl = new URL(basePath, siteOrigin).toString();
 
@@ -28,7 +29,7 @@ const steps = [
   },
   {
     title: 'Incorporamos a los especialistas',
-    body: 'Los que hagan falta, de nuestra red. Ni uno más. Cada uno responde de lo suyo.',
+    body: 'Solo los que hacen falta de nuestra red. Cada profesional responde directamente de su especialidad.',
   },
   {
     title: 'Coordinamos la solución',
@@ -36,14 +37,35 @@ const steps = [
   },
 ];
 
-const partnerKinds = [
-  { name: 'Jurídico', icon: 'lucide:scale', body: 'Derecho inmobiliario, contratos, arrendamientos, herencias, conflictos de propiedad y urbanismo.' },
-  { name: 'Fiscal y Patrimonial', icon: 'lucide:landmark', body: 'Consecuencias fiscales de la operación, estructuración de patrimonios y decisiones de sucesión.' },
-  { name: 'Financiero', icon: 'lucide:line-chart', body: 'Financiación hipotecaria, financiación para inversión y análisis financiero.' },
-  { name: 'Técnico', icon: 'lucide:ruler', body: 'Informes, proyectos, inspecciones, rehabilitación, eficiencia energética y viabilidad.' },
-  { name: 'Reforma e Interiorismo', icon: 'lucide:paintbrush', body: 'Desde una puesta a punto previa a la venta hasta la reforma integral y el interiorismo.' },
-  { name: 'Gestión Inmobiliaria', icon: 'lucide:key-round', body: 'Representación de compradores, búsqueda y personal shopper, gestión de alquiler y administración de patrimonio en renta.' },
-  { name: 'Otros especialistas', icon: 'lucide:layers', body: 'Tasadores, aseguradoras, mudanzas, mantenimiento, fotografía y gestión patrimonial.' },
+const activeSpecialties = [
+  {
+    name: 'Gestión y representación del comprador',
+    icon: 'lucide:key-round',
+    partnerLabel: 'Lora Galeva · Personal shopper inmobiliario',
+    href: withBase('partners/lora-galeva/'),
+    body: 'Búsqueda, filtro técnico y negociación defendiendo únicamente al comprador en Madrid.',
+  },
+  {
+    name: 'Reforma integral e interiorismo',
+    icon: 'lucide:paintbrush',
+    partnerLabel: 'Santiago Martínez · SOFISAN S.L.',
+    href: withBase('partners/santiago-martinez/'),
+    body: 'Obra integral y reformas premium desde 1994, con ejecución clara y seguimiento continuo.',
+  },
+  {
+    name: 'Coordinación y marketing inmobiliario',
+    icon: 'lucide:compass',
+    partnerLabel: 'Augusto Zeolite · Asociado fundador',
+    href: withBase('partners/augusto-zeolite/'),
+    body: 'Coordinación en la Federación de Asociaciones Inmobiliarias (FAI), la Bolsa de Propiedades Inmobiliarias de Madrid (BPI Madrid) y marketing.',
+  },
+];
+
+const expandingSpecialties = [
+  'Jurídico e inmobiliario',
+  'Fiscal y patrimonial',
+  'Financiación hipotecaria',
+  'Arquitectura y área técnica',
 ];
 
 const faqs = [
@@ -65,13 +87,12 @@ const faqs = [
     q: '¿Qué se espera de un Partner AP?',
     a: ['Compartir una determinada forma de trabajar:'],
     list: [
-      'Excelencia profesional',
-      'Transparencia',
-      'Respuesta y compromiso',
+      'Excelencia profesional y rigor técnico',
+      'Transparencia y comunicación clara',
+      'Respuesta y compromiso en plazo',
       'Orientación absoluta al cliente',
       'Coordinación con el resto de especialistas',
       'Confidencialidad',
-      'Protección de la confianza depositada en Alfaro & Partners',
     ],
     after: 'Cuando recomendamos a un profesional, ponemos nuestra reputación detrás de esa recomendación.',
   },
@@ -90,14 +111,13 @@ const faqs = [
       'Acceder a nuevas oportunidades profesionales',
       'Ampliar la capacidad de servicio ofrecida a tus propios clientes',
       'Colaborar con otros especialistas de confianza',
-      'Obtener visibilidad dentro de los soportes profesionales de Alfaro & Partners',
-      'Desarrollar una relación de largo plazo basada en la reciprocidad',
+      'Visibilidad dentro de los soportes profesionales de Alfaro & Partners',
     ],
   },
   {
     q: '¿Entra cualquier profesional?',
     a: [
-      'No. No buscamos acumular colaboradores, sino construir una red limitada de profesionales excelentes y de confianza, con relaciones estables y reciprocidad real.',
+      'No. Construimos una red limitada de profesionales excelentes y de confianza, con relaciones estables y reciprocidad real.',
       'Nuestro equipo analiza personalmente cada solicitud antes de incorporar a nadie.',
     ],
   },
@@ -112,86 +132,165 @@ const applyFields = [
 
 const pageTitle = 'Red de Partners AP | Alfaro & Partners';
 const pageDescription =
-  'La red de especialistas —jurídicos, fiscales, financieros, técnicos y de reforma— que Alfaro & Partners coordina en una sola solución inmobiliaria. Conoce la red y solicita formar parte.';
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'CollectionPage',
-      '@id': `${pageUrl}#webpage`,
-      url: pageUrl,
-      name: pageTitle,
-      description: pageDescription,
-      about: { '@id': `${homeUrl}#organization` },
-      mainEntity: { '@id': `${pageUrl}#partners` },
-    },
-    {
-      '@type': 'ItemList',
-      '@id': `${pageUrl}#partners`,
-      name: 'Partners de Alfaro & Partners',
-      numberOfItems: partners.length,
-      itemListElement: partners.map(({ id, data }, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        name: data.name,
-        url: new URL(`${basePath}partners/${id}/`, siteOrigin).toString(),
-      })),
-    },
-    {
-      '@type': 'FAQPage',
-      '@id': `${pageUrl}#faq`,
-      mainEntity: faqs.map(({ q, a, list, after }) => ({
-        '@type': 'Question',
-        name: q,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          // Answer.text admite HTML limitado, y Google lo renderiza tal cual en
-          // el rich result. Unir la lista con espacios daba un parrafo de 364
-          // caracteres sin un solo signo de puntuacion.
-          text: [
-            ...a.map((t) => `<p>${t}</p>`),
-            ...(list ? [`<ul>${list.map((t) => `<li>${t}</li>`).join('')}</ul>`] : []),
-            ...(after ? [`<p>${after}</p>`] : []),
-          ].join(''),
-        },
-      })),
-    },
-    {
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Inicio', item: homeUrl },
-        { '@type': 'ListItem', position: 2, name: 'Partners', item: pageUrl },
-      ],
-    },
-  ],
-};
+  'La red de especialistas independientes —compra dedicada, reforma integral, jurídico, fiscal y técnico— que Alfaro & Partners coordina en Madrid.';
+
+const structuredData = [
+  {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#partners`,
+    name: 'Partners de Alfaro & Partners',
+    numberOfItems: partners.length,
+    itemListElement: partners.map(({ id, data }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: data.name,
+      url: new URL(`${basePath}partners/${id}/`, siteOrigin).toString(),
+    })),
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${pageUrl}#faq`,
+    mainEntity: faqs.map(({ q, a, list, after }) => ({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: [
+          ...a.map((t) => `<p>${t}</p>`),
+          ...(list ? [`<ul>${list.map((t) => `<li>${t}</li>`).join('')}</ul>`] : []),
+          ...(after ? [`<p>${after}</p>`] : []),
+        ].join(''),
+      },
+    })),
+  },
+];
 ---
 
 <BaseLayout
   title={pageTitle}
   description={pageDescription}
   path="partners/"
+  breadcrumbs={[
+    { name: 'Inicio', path: '' },
+    { name: 'Partners', path: 'partners/' },
+  ]}
+  pageSchema={{
+    '@type': 'CollectionPage',
+    description: pageDescription,
+    about: { '@id': `${homeUrl}#organization` },
+    mainEntity: { '@id': `${pageUrl}#partners` },
+  }}
   structuredData={structuredData}
 >
-  <section class="partners-intro">
-    <div class="wrap partners-intro__inner">
-      <p class="eyebrow">Partners AP</p>
-      <h1 class="display">Una red de confianza para <em class="italic-gold">soluciones completas</em></h1>
-      <p>
-        Una necesidad inmobiliaria rara vez empieza y termina en comprar o vender. Suele haber algo antes o
-        después: una herencia, un asunto fiscal, una financiación, una reforma.
+  <section class="partners-hero" aria-labelledby="partners-hero-title">
+    <div class="wrap partners-hero__inner">
+      <nav class="ap-breadcrumb" aria-label="Migas de pan">
+        <a href={withBase('')}>Inicio</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Partners</span>
+      </nav>
+      <h1 id="partners-hero-title" class="partners-hero__title">
+        Una red de confianza para <span class="accent-gold">soluciones completas</span>
+      </h1>
+      <p class="partners-hero__lede">
+        Una necesidad inmobiliaria rara vez empieza y termina en comprar o vender. Coordinamos especialistas
+        independientes para darte un único interlocutor de principio a fin.
       </p>
-      <p class="partners-claim">Un problema. Un interlocutor. Todos los especialistas necesarios.</p>
+      <div class="partners-hero__meta">
+        <span class="partners-hero__claim">Un problema. Un interlocutor. Los especialistas necesarios.</span>
+        <a class="btn btn--text" href="#colaborar">
+          ¿Eres profesional? Colabora con la red
+          <Icon name="lucide:arrow-down" width="15" height="15" aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section partners-directory" id="red" aria-labelledby="partners-list-title">
+    <div class="wrap">
+      <div class="ap-section-head">
+        <h2 id="partners-list-title" class="ap-section-head__title">La red hoy</h2>
+        <p class="ap-section-head__lede">
+          Cada ficha recoge la especialidad, el ámbito de intervención y el canal de contacto. La red crece despacio y a propósito.
+        </p>
+      </div>
+
+      <div class="partners-directory__grid">
+        {partners.map(({ id, data }) => {
+          const isSoftSides = id === 'santiago-martinez';
+          const contactHref = data.contact?.whatsapp ?? BUSINESS_INFO.booking.url;
+          const contactMethod = data.contact?.whatsapp ? 'whatsapp' : 'booking';
+          const contactLabel = data.contact?.whatsapp ? 'WhatsApp' : BUSINESS_INFO.booking.label;
+          return (
+            <article class="partner-card">
+              <div class="partner-card__portrait">
+                {data.photo ? (
+                  <img
+                    src={withBase(data.photo)}
+                    alt={data.photoAlt ?? data.name}
+                    width="761"
+                    height="1279"
+                    loading="lazy"
+                    decoding="async"
+                    class:list={['portrait-cutout', isSoftSides && 'portrait-cutout--soft-sides']}
+                    data-partner-portrait={id}
+                    style={`view-transition-name: partner-${id}-portrait`}
+                  />
+                ) : (
+                  <span class="partner-card__initials" aria-hidden="true">{data.initials}</span>
+                )}
+              </div>
+
+              <div class="partner-card__body">
+                <p class="partner-card__relationship">{data.relationship}</p>
+                <h3 class="partner-card__name">{data.name}</h3>
+                <p class="partner-card__title">{data.title}</p>
+                {data.expertise.length > 0 && (
+                  <ul class="partner-card__tags" aria-label="Especialidades">
+                    {data.expertise.slice(0, 2).map((item) => <li>{item}</li>)}
+                  </ul>
+                )}
+                <p class="partner-card__summary">{data.cardSummary ?? data.summary}</p>
+              </div>
+
+              <div
+                class="partner-card__actions"
+                data-lead-kind="partner-contact"
+                data-partner-id={id}
+                data-partner-category={data.category}
+                data-cta-location="partners-card"
+              >
+                <a class="btn btn--ghost" href={withBase(`partners/${id}/`)}>
+                  Ver perfil
+                  <Icon name="lucide:arrow-right" width="15" height="15" aria-hidden="true" />
+                </a>
+                <a
+                  class="btn btn--text"
+                  href={contactHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-contact-method={contactMethod}
+                >
+                  {contactLabel}
+                  <Icon name="lucide:arrow-up-right" width="15" height="15" aria-hidden="true" />
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
   </section>
 
   <section class="section partners-steps" aria-labelledby="partners-steps-title">
     <div class="wrap">
-      <h2 id="partners-steps-title" class="sr-only">Cómo funciona la red</h2>
+      <div class="ap-section-head">
+        <h2 id="partners-steps-title" class="ap-section-head__title">Cómo funciona la coordinación</h2>
+      </div>
       <ol class="partners-steps__list">
         {steps.map((step, index) => (
           <li class="partners-step">
-            <span class="partners-step__num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <span class="partners-step__num tabular" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
             <h3 class="partners-step__title">{step.title}</h3>
             <p class="partners-step__body">{step.body}</p>
           </li>
@@ -200,167 +299,124 @@ const structuredData = {
     </div>
   </section>
 
-  <section class="section partners-kinds" aria-labelledby="partners-kinds-title">
+  <section class="section partners-kinds" id="especialidades" aria-labelledby="partners-kinds-title">
     <div class="wrap">
-      <p class="eyebrow">Especialidades</p>
-      <h2 id="partners-kinds-title" class="section-head__title">Siete tipos de Partner</h2>
+      <div class="ap-section-head">
+        <h2 id="partners-kinds-title" class="ap-section-head__title">Especialidades activas y en expansión</h2>
+        <p class="ap-section-head__lede">
+          Trabajamos hoy con especialistas consolidados en compra, reforma y representación, y ampliamos la red bajo selección personal.
+        </p>
+      </div>
+
       <div class="partners-kinds__grid">
-        {partnerKinds.map((kind) => (
+        {activeSpecialties.map((item) => (
           <article class="partner-kind">
             <span class="partner-kind__icon" aria-hidden="true">
-              <Icon name={kind.icon} />
+              <Icon name={item.icon} width="18" height="18" />
             </span>
-            <h3 class="partner-kind__name">{kind.name}</h3>
-            <p class="partner-kind__body">{kind.body}</p>
+            <h3 class="partner-kind__name">{item.name}</h3>
+            <p class="partner-kind__body">{item.body}</p>
+            <a class="partner-kind__link" href={item.href}>
+              {item.partnerLabel}
+              <Icon name="lucide:arrow-right" width="15" height="15" aria-hidden="true" />
+            </a>
           </article>
         ))}
       </div>
+
+      <div class="partners-expanding" aria-label="Áreas en expansión">
+        <p class="partners-expanding__label">Áreas en selección para nuevas incorporaciones</p>
+        <ul class="partners-expanding__chips">
+          {expandingSpecialties.map((area) => <li>{area}</li>)}
+        </ul>
+      </div>
     </div>
   </section>
 
-  <section class="partners-directory" aria-labelledby="partners-list-title">
-    <div class="wrap partners-directory__grid">
-      <div class="partners-directory__intro">
-        <p class="eyebrow">Quién forma parte</p>
-        <h2 id="partners-list-title" class="section-head__title">La red hoy</h2>
-        <p>
-          Cada ficha recoge la especialidad, el ámbito de intervención y la forma de contacto. La red crece
-          despacio y a propósito.
-        </p>
+  <section class="section partners-collab" id="colaborar" aria-labelledby="partners-originator-title">
+    <div class="wrap">
+      <div class="partners-originator__grid">
+        <div class="partners-originator__copy">
+          <h2 id="partners-originator-title" class="ap-section-head__title">
+            Colabora como <span class="accent-gold">Partner Originador</span>
+          </h2>
+          <p>
+            Un <strong>Partner Originador</strong> es el profesional independiente que, desde la confianza que ya
+            tiene con su cliente, detecta una necesidad inmobiliaria y la presenta a Alfaro &amp; Partners para su
+            análisis y gestión integral.
+          </p>
+          <p>
+            El Partner conserva su relación y su especialidad; nosotros estructuramos y ejecutamos la solución
+            inmobiliaria, con retribución específica pactada previamente y dentro de los límites legales y deontológicos.
+          </p>
+        </div>
+
+        <figure class="partners-case">
+          <figcaption class="partners-case__label">Ejemplo real de colaboración</figcaption>
+          <p>
+            Un abogado tramita una herencia. La familia recibe tres inmuebles y no sabe si venderlos, alquilarlos o
+            repartirlos.
+          </p>
+          <p>
+            Presenta el caso a Alfaro &amp; Partners: nosotros valoramos, ordenamos las alternativas y asumimos la
+            gestión inmobiliaria.
+          </p>
+          <p class="partners-case__outcome">
+            El abogado sigue llevando la sucesión y percibe la retribución acordada por originar la operación.
+          </p>
+        </figure>
       </div>
-      <div class="partners-directory__list">
-        {partners.map(({ id, data }) => (
-          <a class:list={["partner-card", `partner-card--${data.kind}`]} href={withBase(`partners/${id}/`)}>
-            <div class="partner-card__portrait" aria-hidden="true">
-              {data.photo ? (
-                <img
-                  src={withBase(data.photo)}
-                  alt=""
-                  width="761"
-                  height="1279"
-                  loading="lazy"
-                  decoding="async"
-                  data-partner-portrait={id}
-                  style={`view-transition-name: partner-${id}-portrait`}
-                />
-              ) : (
-                <span>{data.initials}</span>
-              )}
-            </div>
-            <div class="partner-card__body">
-              <p class="partner-card__relationship">{data.relationship}</p>
-              <h3 class="display">{data.name}</h3>
-              <p class="partner-card__title">{data.title}</p>
-              {data.expertise.length > 0 && (
-                <ul class="partner-card__tags" aria-label="Especialidades">
-                  {data.expertise.slice(0, 2).map((item) => <li>{item}</li>)}
-                </ul>
-              )}
-              <p class="partner-card__summary">{data.cardSummary ?? data.summary}</p>
-              <span class="partner-card__action">
-                Ver perfil
-                <Icon name="lucide:arrow-up-right" aria-hidden="true" />
-              </span>
-            </div>
+
+      <div class="partners-faq">
+        <h3 class="partners-faq__title">Preguntas frecuentes antes de solicitarlo</h3>
+        <div class="partners-faq__list">
+          {faqs.map(({ q, a, list, after }) => (
+            <details class="partners-faq__item">
+              <summary>
+                <span>{q}</span>
+                <Icon name="lucide:plus" width="18" height="18" aria-hidden="true" />
+              </summary>
+              <div class="partners-faq__answer">
+                {a.map((paragraph) => <p>{paragraph}</p>)}
+                {list && (
+                  <ul>
+                    {list.map((item) => <li>{item}</li>)}
+                  </ul>
+                )}
+                {after && <p class="partners-faq__note">{after}</p>}
+              </div>
+            </details>
+          ))}
+        </div>
+      </div>
+
+      <div
+        class="partners-apply"
+        id="solicitar"
+        data-cta-location="partners-solicitud"
+        data-lead-kind="partner"
+      >
+        <div class="partners-apply__copy">
+          <h3 class="ap-section-head__title">¿Quieres ser Partner de Alfaro &amp; Partners?</h3>
+          <p>Cuéntanos brevemente estos cuatro puntos y te responderemos en menos de 48 horas laborables.</p>
+          <ul class="partners-apply__fields">
+            {applyFields.map((field) => (
+              <li>
+                <Icon name="lucide:check" width="16" height="16" aria-hidden="true" />
+                <span>{field}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="partners-apply__actions">
+          <a class="btn btn--primary btn--lg" href={applyWhatsapp} target="_blank" rel="noopener noreferrer">
+            Solicitar ser Partner AP
           </a>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <div class="partners-seam">
-    <div class="wrap partners-seam__inner">
-      <span class="partners-seam__rule" aria-hidden="true"></span>
-      <p class="partners-seam__label">¿Eres profesional?<span> Lo que sigue es para ti.</span></p>
-      <span class="partners-seam__rule" aria-hidden="true"></span>
-    </div>
-  </div>
-
-  <section class="section partners-originator" aria-labelledby="partners-originator-title">
-    <div class="wrap partners-originator__grid">
-      <div class="partners-originator__copy">
-        <p class="eyebrow">Reciprocidad</p>
-        <h2 id="partners-originator-title" class="section-head__title">
-          También puedes ser <em class="italic-gold">Partner Originador</em>
-        </h2>
-        <p>
-          No solo incorporamos especialistas a nuestros proyectos. También reconocemos al profesional que, desde
-          la confianza que ya tiene con su cliente, detecta una necesidad inmobiliaria que podemos resolver.
-        </p>
-        <p class="partners-claim">
-          El Partner aporta confianza y especialización. AP aporta análisis, gestión y ejecución. El cliente
-          recibe una solución completa.
-        </p>
-      </div>
-      <figure class="partners-case surface surface--gold">
-        <figcaption class="partners-case__label">Un caso</figcaption>
-        <p>
-          Un abogado tramita una herencia. La familia recibe tres inmuebles y no sabe qué hacer con ellos:
-          venderlos, alquilarlos, repartirlos.
-        </p>
-        <p>
-          Él no es agente inmobiliario, pero conoce a quien sí. Presenta el caso a Alfaro &amp; Partners:
-          nosotros lo analizamos, estructuramos la solución y asumimos la gestión.
-        </p>
-        <p class="partners-case__outcome">
-          Él sigue llevando la herencia. Y recibe una retribución por haber originado la operación.
-        </p>
-      </figure>
-    </div>
-  </section>
-
-  <section class="section partners-faq" aria-labelledby="partners-faq-title">
-    <div class="wrap wrap--narrow">
-      <p class="eyebrow">Antes de solicitarlo</p>
-      <h2 id="partners-faq-title" class="section-head__title">Lo que conviene tener claro</h2>
-      <div class="partners-faq__list">
-        {faqs.map(({ q, a, list, after }) => (
-          <details class="partners-faq__item">
-            <summary>
-              <span>{q}</span>
-              <Icon name="lucide:plus" aria-hidden="true" />
-            </summary>
-            <div class="partners-faq__answer">
-              {a.map((paragraph) => <p>{paragraph}</p>)}
-              {list && (
-                <ul>
-                  {list.map((item) => <li>{item}</li>)}
-                </ul>
-              )}
-              {after && <p class="partners-faq__note">{after}</p>}
-            </div>
-          </details>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <section
-    class="section partners-apply"
-    id="solicitar"
-    aria-labelledby="partners-apply-title"
-    data-cta-location="partners-solicitud"
-    data-lead-kind="partner"
-  >
-    <div class="wrap wrap--narrow partners-apply__inner">
-      <p class="eyebrow">Solicitud</p>
-      <h2 id="partners-apply-title" class="section-head__title">
-        ¿Quieres ser <em class="italic-gold">Partner de Alfaro &amp; Partners</em>?
-      </h2>
-      <p>Cuéntanos brevemente:</p>
-      <ul class="partners-apply__fields">
-        {applyFields.map((field) => (
-          <li>
-            <Icon name="lucide:check" aria-hidden="true" />
-            <span>{field}</span>
-          </li>
-        ))}
-      </ul>
-      <div class="partners-apply__actions">
-        <a class="btn btn--primary btn--lg" href={applyWhatsapp} target="_blank" rel="noopener noreferrer">
-          Solicitar ser Partner AP
-        </a>
-        <a class="btn btn--text" href={applyEmail}>o escríbenos a {BUSINESS_INFO.email}</a>
+          <a class="btn btn--text" href={applyEmail}>
+            O escríbenos a {BUSINESS_INFO.email}
+          </a>
+          <p class="partners-apply__sla">Respuesta personal en menos de 48 horas laborables.</p>
+        </div>
       </div>
     </div>
   </section>
