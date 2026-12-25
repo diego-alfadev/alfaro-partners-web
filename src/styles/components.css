@@ -3779,6 +3779,17 @@ body {
 }
 
 /* Partners bridge */
+.ap-service-row p,
+.ap-mandate-box__body,
+.ap-firm__pillar p,
+.ap-proof-ribbon__item p,
+.ap-zone-card p,
+.ap-actualidad-item p,
+.ap-contact-band__lede,
+.ap-home-hero__lede {
+  text-wrap: pretty;
+}
+
 .ap-partners-bridge__head {
   display: flex;
   flex-wrap: wrap;
@@ -4194,6 +4205,12 @@ body {
   .ap-herencias__actions .btn,
   .ap-contact-band__actions .btn {
     width: 100%;
+  }
+  .ap-home-hero {
+    padding-top: calc(var(--header-h) + 1.25rem);
+  }
+  .ap-home-hero__copy {
+    gap: var(--space-4);
   }
   .ap-home-hero__portrait-wrap { width: min(100%, 19rem); }
   .ap-home-hero__since { width: min(100%, 19rem); }

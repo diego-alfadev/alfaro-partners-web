@@ -338,9 +338,8 @@ const signatureStats = [
                 )}
               </div>
               <div class="ap-partner-teaser__body">
-                <p class="ap-partner-teaser__role">{data.relationship}</p>
                 <h3 class="ap-partner-teaser__name">{data.name}</h3>
-                <p class="ap-partner-teaser__title">{data.title}</p>
+                <p class="ap-partner-teaser__title">{data.relationship} · {data.title}</p>
               </div>
               <a class="ap-partner-teaser__link" href={withBase(`partners/${id}/`)}>
                 Ver ficha de {firstName}

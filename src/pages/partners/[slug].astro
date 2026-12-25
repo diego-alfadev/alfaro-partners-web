@@ -154,9 +154,8 @@ const entity = data.kind === 'person'
             <span aria-current="page">{data.name}</span>
           </nav>
 
-          <p class="partner-hero__role">{data.relationship}</p>
           <h1 id="partner-name-title" class="partner-hero__title">{data.name}</h1>
-          <p class="partner-hero__subtitle">{data.title}</p>
+          <p class="partner-hero__subtitle">{data.relationship} · {data.title}</p>
           <p class="partner-hero__summary">{data.summary}</p>
 
           <div class="partner-hero__actions">
@@ -396,9 +395,8 @@ const entity = data.kind === 'person'
           <div class="partner-others__grid">
             {otherPartners.map(({ id, data: other }) => (
               <a class="partner-other-card" href={withBase(`partners/${id}/`)}>
-                <span class="partner-other-card__role">{other.relationship}</span>
                 <h3>{other.name}</h3>
-                <p>{other.title}</p>
+                <p>{other.relationship} · {other.title}</p>
                 <span class="partner-other-card__link">
                   Ver perfil
                   <Icon name="lucide:arrow-right" width="15" height="15" aria-hidden="true" />

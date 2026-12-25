@@ -1,0 +1,137 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const DIST = join(import.meta.dirname, '..', 'dist');
+
+const readDist = (relPath: string): string => {
+  const full = join(DIST, relPath);
+  assert.equal(existsSync(full), true, `Missing build artifact: ${relPath}`);
+  return readFileSync(full, 'utf8');
+};
+
+const extractGraphIds = (html: string): string[] => {
+  const matches = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];
+  assert.ok(matches.length >= 1, 'Expected at least one JSON-LD script block');
+  const ids: string[] = [];
+  for (const match of matches) {
+    const parsed = JSON.parse(match[1]);
+    const nodes = Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
+    for (const node of nodes) {
+      if (typeof node?.['@id'] === 'string') ids.push(node['@id']);
+    }
+  }
+  return ids;
+};
+
+const extractDesktopNav = (html: string): string => {
+  const match = html.match(/<nav class="nav" aria-label="Principal">([\s\S]*?)<\/nav>/);
+  assert.ok(match, 'Expected desktop nav[aria-label="Principal"]');
+  return match[1];
+};
+
+test('JSON-LD @graph has zero duplicate @id on Home, Partners, and all partner dossiers', () => {
+  const pages = [
+    'index.html',
+    'partners/index.html',
+    'partners/augusto-zeolite/index.html',
+    'partners/lora-galeva/index.html',
+    'partners/santiago-martinez/index.html',
+  ];
+  for (const page of pages) {
+    const ids = extractGraphIds(readDist(page));
+    const seen = new Set<string>();
+    const dupes: string[] = [];
+    for (const id of ids) {
+      if (seen.has(id)) dupes.push(id);
+      seen.add(id);
+    }
+    assert.deepEqual(dupes, [], `Duplicate JSON-LD @id found in ${page}: ${dupes.join(', ')}`);
+  }
+});
+
+test('desktop nav marks aria-current="page" on active sections', () => {
+  const cases = [
+    { page: 'partners/index.html', hrefNeedle: 'partners/" aria-current="page"' },
+    { page: 'herencias-inmobiliarias/index.html', hrefNeedle: 'herencias-inmobiliarias/" aria-current="page"' },
+    { page: 'zonas/index.html', hrefNeedle: 'zonas/" aria-current="page"' },
+  ];
+  for (const { page, hrefNeedle } of cases) {
+    const nav = extractDesktopNav(readDist(page));
+    assert.ok(nav.includes(hrefNeedle), `Expected ${hrefNeedle} inside desktop nav on ${page}`);
+  }
+});
+
+test('Santiago dossier keeps PR #19 booking fallback and leaks no private contact links', () => {
+  const html = readDist('partners/santiago-martinez/index.html');
+  const articleMatch = html.match(/<article class="partner-dossier">([\s\S]*?)<\/article>/);
+  assert.ok(articleMatch, 'Expected <article class="partner-dossier">');
+  const dossier = articleMatch[1];
+
+  assert.ok(dossier.includes('https://calendar.app.google/XVToXQ879KGeQ9qg6'), 'Expected Google Calendar fallback');
+  assert.equal(dossier.includes('href="tel:'), false, 'Santiago dossier must not expose tel: link');
+  assert.equal(dossier.includes('wa.me/'), false, 'Santiago dossier must not expose wa.me link');
+  assert.equal(dossier.includes('href="mailto:'), false, 'Santiago dossier must not expose mailto: link');
+  assert.ok(dossier.includes('portrait-cutout--soft-sides'), 'Expected soft-sides blend on Santiago portrait');
+});
+
+test('cookies page discloses GA4 honestly while remaining noindex and script-free', () => {
+  const html = readDist('cookies/index.html');
+  assert.match(html, /Google Analytics 4/);
+  assert.match(html, /gtag\.js/);
+  assert.match(html, /name="robots" content="noindex, follow"/);
+  assert.equal(html.includes('googletagmanager.com/gtag/js'), false, 'noindex cookies page must not load gtag.js');
+});
+
+test('homepage satisfies Variante A content, copy, accessibility, and CTA requirements', () => {
+  const html = readDist('index.html');
+  assert.match(html, /Tu patrimonio en Madrid,/);
+  assert.match(html, /Federación de Asociaciones Inmobiliarias \(FAI\)/);
+  assert.match(html, /Bolsa de Propiedades Inmobiliarias de Madrid \(BPI Madrid\)/);
+  assert.match(html, /no sustituye asesoramiento jurídico ni fiscal especializado/i);
+  assert.match(html, /revisión documental rigurosa, contratos claros/i);
+  assert.equal(/contratos bien blindados/i.test(html), false, 'Forbidden phrase found on homepage');
+  assert.equal(html.includes('class="eyebrow"'), false, 'Homepage must have zero eyebrow classes');
+  assert.ok(html.includes('downloads/guia-herencias-inmobiliarias.pdf'), 'Expected direct PDF download link');
+  assert.ok(html.includes('data-cta-location="home-hero"'), 'Expected home-hero CTA location');
+  assert.ok(html.includes('data-cta-location="mobile-bar"'), 'Expected mobile-bar CTA location');
+  assert.ok(html.includes('id="mobile-drawer"'), 'Expected native mobile dialog drawer');
+  assert.ok(html.includes('class="skip-link"'), 'Expected skip-link');
+});
+
+test('partners directory and dossiers include tracking attributes and zero eyebrows', () => {
+  const directory = readDist('partners/index.html');
+  assert.equal(directory.includes('class="eyebrow"'), false, 'Partners directory must have zero eyebrows');
+  assert.ok(directory.includes('data-cta-location="partners-card"'), 'Expected partners-card CTA location');
+  assert.ok(directory.includes('Partner Originador'), 'Expected Partner Originador explanation');
+  assert.ok(directory.includes('48 horas laborables'), 'Expected 48h SLA');
+  assert.ok(directory.includes('portrait-cutout--soft-sides'), 'Expected soft-sides blend on Santiago card');
+
+  const lora = readDist('partners/lora-galeva/index.html');
+  assert.equal(lora.includes('class="eyebrow"'), false, 'Lora dossier must have zero eyebrows');
+  assert.ok(lora.includes('data-cta-location="partner-hero"'), 'Expected partner-hero CTA location');
+  assert.ok(lora.includes('data-cta-location="partner-facts"'), 'Expected partner-facts CTA location');
+  assert.ok(lora.includes('data-cta-location="partner-footer"'), 'Expected partner-footer CTA location');
+  assert.ok(lora.includes('data-contact-method="website"'), 'Expected tracked website method');
+  assert.ok(lora.includes('data-contact-method="maps"'), 'Expected tracked maps method');
+
+  const augusto = readDist('partners/augusto-zeolite/index.html');
+  assert.ok(augusto.includes('Agente Inmobiliario Registrado (AIR)'), 'Expected plain-Spanish AIR label');
+  assert.ok(augusto.includes('Bolsa de Propiedades Inmobiliarias de Madrid (BPI Madrid)'), 'Expected plain-Spanish BPI label');
+});
+
+test('built assets exclude Variante B 3D props and heavy SVG turbulence filters', () => {
+  const astroDir = join(DIST, '_astro');
+  const assets = existsSync(astroDir) ? readdirSync(astroDir) : [];
+  assert.equal(assets.some((name) => name.includes('05-monolito')), false, 'Monolith asset must not ship');
+  assert.equal(assets.some((name) => name.includes('06-brujula')), false, 'Compass asset must not ship');
+
+  const cssFiles = assets.filter((name) => name.endsWith('.css'));
+  assert.ok(cssFiles.length >= 1, 'Expected built CSS files in dist/_astro');
+  for (const file of cssFiles) {
+    const css = readFileSync(join(astroDir, file), 'utf8');
+    assert.equal(css.includes('feTurbulence'), false, `${file} must not contain feTurbulence`);
+    assert.equal(css.includes('feDisplacementMap'), false, `${file} must not contain feDisplacementMap`);
+  }
+});

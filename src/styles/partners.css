@@ -192,12 +192,13 @@
   border: var(--hairline-strong);
   background: var(--color-obsidian-800);
 }
-.partner-kind__icon {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border: var(--hairline-gold);
+.partner-kind__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.partner-kind__head [data-icon] {
+  flex: 0 0 auto;
   color: var(--color-gold-soft);
 }
 .partner-kind__name {
@@ -414,6 +415,17 @@
   justify-items: start;
   gap: var(--space-3);
 }
+.partner-kind__body,
+.partners-apply__copy p,
+.partner-footer-cta__body,
+.partner-card__summary,
+.partners-step__body,
+.partners-originator__copy p,
+.partners-case p,
+.partners-faq__answer p,
+.partner-quote blockquote {
+  text-wrap: pretty;
+}
 .partners-apply__sla {
   margin: 0;
   font-size: .75rem;
@@ -465,7 +477,8 @@
   font-size: 1rem;
   line-height: 1.65;
   color: var(--color-mist);
-  max-width: 58ch;
+  max-width: 44ch;
+  text-wrap: pretty;
 }
 .partner-hero__actions {
   display: flex;
