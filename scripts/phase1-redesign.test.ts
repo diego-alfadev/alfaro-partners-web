@@ -103,6 +103,27 @@ test('homepage satisfies Variante A content, copy, accessibility, and CTA requir
   assert.ok(html.includes('data-cta-location="mobile-bar"'), 'Expected mobile-bar CTA location');
   assert.ok(html.includes('id="mobile-drawer"'), 'Expected native mobile dialog drawer');
   assert.ok(html.includes('class="skip-link"'), 'Expected skip-link');
+  // Phase 1b narrative anchors matching BaseLayout nav links
+  assert.ok(html.includes('id="firma"'), 'Expected #firma anchor on Scene 2');
+  assert.ok(html.includes('id="servicios"'), 'Expected #servicios anchor on Scene 3');
+  assert.ok(html.includes('id="contacto"'), 'Expected #contacto anchor on Scene 6');
+  // Diagram #1 (Intermediación tradicional vs. Representación A&P)
+  assert.match(html, /Intermediación tradicional/);
+  assert.match(html, /Representación Alfaro &amp; Partners/);
+  assert.match(html, /Se centra en la persona/);
+  assert.match(html, /Aporta valor antes de decidir/);
+  // Diagram #2 (1 interlocutor -> Red coordinada)
+  assert.match(html, /1 único interlocutor/);
+  assert.match(html, /No es una franquicia/);
+  assert.match(html, /Agente Inmobiliario Registrado \(AIR\)/);
+  assert.match(html, /COAPI, nº 2108/);
+  assert.match(html, /1994/);
+  // Dynamic verified press count and deduplicated office photo
+  assert.match(html, /27 referencias publicadas/);
+  const roomMatches = html.match(/sala-narvaez-31/g) ?? [];
+  assert.equal(roomMatches.length, 1, `Expected sala-narvaez-31 only once on Home, saw ${roomMatches.length}`);
+  assert.match(html, /9 etapas en 3 fases/);
+  assert.match(html, /L–V 10:30–19:00 · S 10:30–13:30/);
 });
 
 test('partners directory and dossiers include tracking attributes and zero eyebrows', () => {
@@ -130,7 +151,7 @@ test('partners directory and dossiers include tracking attributes and zero eyebr
   assert.ok(augusto.includes('Bolsa de Propiedades Inmobiliarias de Madrid (BPI Madrid)'), 'Expected plain-Spanish BPI label');
 });
 
-test('built assets exclude Variante B 3D props and heavy SVG turbulence filters', () => {
+test('built assets exclude Variante B 3D props and preserve restored prod obsidian texture', () => {
   const astroDir = join(DIST, '_astro');
   const assets = existsSync(astroDir) ? readdirSync(astroDir) : [];
   assert.equal(assets.some((name) => name.includes('05-monolito')), false, 'Monolith asset must not ship');
@@ -138,14 +159,17 @@ test('built assets exclude Variante B 3D props and heavy SVG turbulence filters'
 
   const cssFiles = assets.filter((name) => name.endsWith('.css'));
   assert.ok(cssFiles.length >= 1, 'Expected built CSS files in dist/_astro');
-  let sawKintsugi = false;
+  let sawGoldVeins = false;
+  let sawStoneGrain = false;
   for (const file of cssFiles) {
     const css = readFileSync(join(astroDir, file), 'utf8');
-    if (css.includes('.obsidian:before') || css.includes('.obsidian::before')) {
-      if (css.includes('data:image/svg+xml')) sawKintsugi = true;
+    if (css.includes('feDisplacementMap') && css.includes("width='2400'")) {
+      sawGoldVeins = true;
     }
-    assert.equal(css.includes('feTurbulence'), false, `${file} must not contain feTurbulence`);
-    assert.equal(css.includes('feDisplacementMap'), false, `${file} must not contain feDisplacementMap`);
+    if (css.includes('feTurbulence') && css.includes("width='420'")) {
+      sawStoneGrain = true;
+    }
   }
-  assert.equal(sawKintsugi, true, 'Expected vector kintsugi SVG veins on .obsidian::before');
+  assert.equal(sawGoldVeins, true, 'Expected restored prod 2400px feDisplacementMap gold veins on .obsidian::before');
+  assert.equal(sawStoneGrain, true, 'Expected restored prod 420px feTurbulence stone grain on .obsidian::after');
 });
