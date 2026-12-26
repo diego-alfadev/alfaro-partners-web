@@ -693,6 +693,9 @@
   overflow: hidden;
 }
 .partner-hero__portrait img.portrait-cutout--soft-sides {
+  width: auto;
+  height: 100%;
+  margin-inline: auto;
   object-fit: contain;
   object-position: center bottom;
 }

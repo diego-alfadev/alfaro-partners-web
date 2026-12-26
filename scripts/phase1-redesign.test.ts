@@ -231,3 +231,28 @@ test('built assets exclude Variante B 3D props and preserve restored prod obsidi
   assert.equal(sawGoldVeins, true, 'Expected restored prod 2400px feDisplacementMap gold veins on .obsidian::before');
   assert.equal(sawStoneGrain, true, 'Expected restored prod 420px feTurbulence stone grain on .obsidian::after');
 });
+
+const source = (p: string): string => readFileSync(join(import.meta.dirname, '..', p), 'utf8');
+
+test('dossier soft-sides mask box matches the painted portrait', () => {
+  const rule = source('src/styles/partners.css')
+    .match(/\.partner-hero__portrait img\.portrait-cutout--soft-sides\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /width:\s*auto/);
+});
+
+test('press marks never render text under 12px', () => {
+  const rules = source('src/styles/components.css').matchAll(/(\.ap-mark[^{}]*)\{([^}]*)\}/g);
+  for (const [, selector, body] of rules) {
+    const size = body.match(/font-size:\s*([^;]+);/)?.[1].trim();
+    if (!size || size.startsWith('max(12px,')) continue;
+    const value = parseFloat(size);
+    // The smallest mark context (.ap-source-mark--sm) is 13px.
+    const px = size.endsWith('px') ? value : size.endsWith('rem') ? value * 16 : value * 13;
+    assert.ok(px >= 12, `${selector.trim()}: ${size}`);
+  }
+});
+
+test('actualidad only advertises LinkedIn when it lists LinkedIn entries', () => {
+  const html = readDist('actualidad/index.html');
+  assert.doesNotMatch(html, /vídeo, LinkedIn y artículos/);
+});
