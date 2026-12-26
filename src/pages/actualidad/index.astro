@@ -1,6 +1,17 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import MonogramSvg from '../../components/MonogramSvg.astro';
+import MediaSourceMark from '../../components/MediaSourceMark.astro';
 import { getMediaReferences, mediaHubTags } from '../../lib/mediaReferences';
+
+const pressMastheads = [
+  'COPE',
+  'Cadena SER',
+  'Forbes España',
+  'idealista/news',
+  'elEconomista.es',
+  'Europa Press',
+];
 
 const references = getMediaReferences();
 const gridReferences = [...references].sort((a, b) => Number(b.featured) - Number(a.featured));
@@ -45,8 +56,8 @@ const formatDate = (value: string) => new Intl.DateTimeFormat('es-ES', {
           </div>
         </div>
         <aside class="media-hub-hero__visual" aria-label="Resumen de referencias">
-          <div class="media-hub-hero__mark">AP</div>
-          <p>Prensa, radio, vídeo, LinkedIn y artículos seleccionados en un único archivo consultable.</p>
+          <MonogramSvg class="media-hub-hero__monogram" traced decorative />
+          <p>Prensa, radio, vídeo, LinkedIn y artículos seleccionados en un único archivo&nbsp;consultable.</p>
           <div class="media-hub-hero__stats">
             <div class="media-hub-hero__stat"><strong>{totalReferences}</strong> referencias</div>
             <div class="media-hub-hero__stat"><strong>{featuredCount}</strong> destacadas</div>
@@ -54,6 +65,11 @@ const formatDate = (value: string) => new Intl.DateTimeFormat('es-ES', {
           </div>
         </aside>
       </div>
+      <ul class="ap-press-mastheads ap-press-mastheads--hub" aria-label="Principales medios publicados">
+        {pressMastheads.map((source) => (
+          <li><MediaSourceMark source={source} size="md" standalone /></li>
+        ))}
+      </ul>
     </div>
   </section>
 
@@ -98,7 +114,8 @@ const formatDate = (value: string) => new Intl.DateTimeFormat('es-ES', {
               {reference.featured && <span class="media-card__featured">Destacada</span>}
             </div>
             <div class="media-card__meta">
-              <span>{reference.source}</span>
+              <span class="sr-only">{reference.source}</span>
+              <MediaSourceMark source={reference.source} size="sm" />
               <span aria-hidden="true">•</span>
               <span>{formatDate(reference.publishedAt)}</span>
             </div>

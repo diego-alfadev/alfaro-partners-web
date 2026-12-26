@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { Icon } from 'astro-icon/components';
 import { Font } from 'astro:assets';
+import MonogramSvg from '../components/MonogramSvg.astro';
 import { BUSINESS_INFO } from '../lib/constants';
 import { buildListingEntries } from '../data/listings';
 
@@ -244,10 +245,13 @@ const schema = {
 </head>
 <body class="obsidian">
   <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
-  <header class="site-header">
+  <header class="site-header" data-site-header>
     <div class="site-header__inner wrap">
       <a href={withBase('')} class="brand" aria-label="Alfaro & Partners · Inicio">
         <img class="brand__logo" src={withBase('images/logo-blanco.svg')} alt="Alfaro & Partners" width="718" height="99">
+        <span class="brand__monogram" aria-hidden="true">
+          <MonogramSvg class="brand__monogram-svg" traced decorative />
+        </span>
       </a>
       <nav class="nav" aria-label="Principal">
         <a class="nav__link" href={withBase('#servicios')}>Servicios</a>
@@ -455,6 +459,25 @@ const schema = {
     window.matchMedia('(min-width: 1121px)').addEventListener('change', (event) => {
       if (event.matches) closeDrawer(false);
     });
+
+    const siteHeader = document.querySelector<HTMLElement>('[data-site-header]');
+    if (siteHeader) {
+      let headerScrolled = false;
+      const syncHeader = () => {
+        const y = window.scrollY;
+        const next = headerScrolled ? y > 24 : y > 56;
+        if (next === headerScrolled) return;
+        headerScrolled = next;
+        siteHeader.classList.toggle('is-scrolled', next);
+        document.body.classList.toggle('has-scrolled-header', next);
+      };
+      if (window.scrollY > 56) {
+        headerScrolled = true;
+        siteHeader.classList.add('is-scrolled');
+        document.body.classList.add('has-scrolled-header');
+      }
+      window.addEventListener('scroll', syncHeader, { passive: true });
+    }
 
     const heroPrimaryCta = document.querySelector('[data-hero-primary-cta]');
     if (heroPrimaryCta && 'IntersectionObserver' in window) {

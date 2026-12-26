@@ -151,6 +151,37 @@ test('homepage satisfies Variante A content, copy, accessibility, and CTA requir
   const actualidadHtml = readDist('actualidad/index.html');
   assert.equal(/Entrada de ejemplo/i.test(actualidadHtml), false, 'Actualidad must not ship placeholder text');
   assert.equal(/Pieza seleccionada como ejemplo/i.test(actualidadHtml), false, 'Actualidad must not ship placeholder text');
+  assert.ok(actualidadHtml.includes('viewBox="0 0 104.15306 100.81369"'), 'Actualidad hero must render official traced A&P monogram');
+  assert.equal(actualidadHtml.includes('media-hub-hero__mark'), false, 'Actualidad hero must replace legacy >AP< text box');
+  assert.ok(actualidadHtml.includes('ap-press-mastheads'), 'Actualidad must render press authority mastheads');
+  assert.ok(actualidadHtml.includes('ap-mark--cope'), 'Actualidad must render COPE masthead mark');
+  assert.ok(actualidadHtml.includes('ap-mark--ser'), 'Actualidad must render Cadena SER masthead mark');
+
+  // Scrolled compact header wordmark-to-monogram morph on shared BaseLayout
+  for (const page of ['index.html', 'actualidad/index.html', 'partners/index.html']) {
+    const pageHtml = readDist(page);
+    assert.ok(pageHtml.includes('data-site-header'), `Expected data-site-header on ${page}`);
+    assert.ok(pageHtml.includes('brand__monogram'), `Expected brand__monogram morph target on ${page}`);
+  }
+
+  // Home press authority mastheads
+  assert.ok(html.includes('ap-press-mastheads'), 'Home must render press authority mastheads');
+  assert.ok(html.includes('ap-mark--cope'), 'Home must render COPE masthead mark');
+  assert.ok(html.includes('ap-mark--forbes'), 'Home must render Forbes masthead mark');
+  assert.ok(html.includes('ap-mark--idealista'), 'Home must render idealista/news masthead mark');
+
+  // Cinematic architectural zone heroes
+  for (const zonePage of [
+    'zonas/retiro/index.html',
+    'zonas/ibiza/index.html',
+    'zonas/barrio-de-salamanca/index.html',
+  ]) {
+    const zoneHtml = readDist(zonePage);
+    assert.ok(zoneHtml.includes('ap-zone-hero'), `Expected cinematic ap-zone-hero on ${zonePage}`);
+    assert.ok(zoneHtml.includes('data-hero-primary-cta'), `Expected data-hero-primary-cta on ${zonePage}`);
+    assert.equal(zoneHtml.includes('class="eyebrow"'), false, `Zone page ${zonePage} must have zero legacy eyebrow classes`);
+  }
+  assert.ok(readDist('zonas/index.html').includes('ap-zones-hub-grid'), 'Expected equal 3-column architectural cards on /zonas/');
 });
 
 test('partners directory and dossiers include tracking attributes and zero eyebrows', () => {
