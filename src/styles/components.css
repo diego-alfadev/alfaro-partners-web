@@ -3824,9 +3824,9 @@ body {
 .ap-trace-path {
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 950ms var(--ease-out);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .ap-trace-path { transition: stroke-dashoffset 950ms var(--ease-out); }
   html.trace-ready [data-trace] .ap-trace-path { stroke-dashoffset: 1; }
   html.trace-ready [data-trace].is-traced .ap-trace-path { stroke-dashoffset: 0; }
 }
@@ -4066,6 +4066,12 @@ body {
 .ap-hub-node__cred {
   font-size: .75rem;
   line-height: 1.45;
+  color: var(--color-quill);
+}
+.ap-hub__hint {
+  grid-column: 1 / -1;
+  margin: var(--space-1) 0 0;
+  font-size: .75rem;
   color: var(--color-quill);
 }
 .ap-hub__halo {

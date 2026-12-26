@@ -190,15 +190,28 @@ const institutionalProof = [
 
       <div class="ap-diff-board" data-diff-board data-active-side="representation" data-trace>
         <div class="ap-diff-tabs" role="group" aria-label="Comparar modelo de trabajo">
-          <button class="ap-diff-tab" type="button" data-diff-switch="representation" aria-pressed="true">
+          <button
+            class="ap-diff-tab"
+            type="button"
+            data-diff-switch="representation"
+            aria-controls="diff-col-representation"
+            aria-pressed="true"
+          >
             Representación A&amp;P
           </button>
-          <button class="ap-diff-tab" type="button" data-diff-switch="intermediation" aria-pressed="false">
+          <button
+            class="ap-diff-tab"
+            type="button"
+            data-diff-switch="intermediation"
+            aria-controls="diff-col-intermediation"
+            aria-pressed="false"
+          >
             Intermediación tradicional
           </button>
         </div>
+        <p class="sr-only" aria-live="polite" data-diff-status></p>
 
-        <article class="ap-diff-col ap-diff-col--trad">
+        <article class="ap-diff-col ap-diff-col--trad" id="diff-col-intermediation">
           <div class="ap-diff-diagram">
             <div class="ap-diff-diagram__labels">
               <span>Vendedor</span>
@@ -222,7 +235,7 @@ const institutionalProof = [
           </ul>
         </article>
 
-        <article class="ap-diff-col ap-diff-col--ap">
+        <article class="ap-diff-col ap-diff-col--ap" id="diff-col-representation">
           <div class="ap-diff-diagram">
             <div class="ap-diff-diagram__labels ap-diff-diagram__labels--ap">
               <span>Tú</span>
@@ -409,6 +422,8 @@ const institutionalProof = [
                 class="ap-hub-node"
                 type="button"
                 data-partner-node={id}
+                data-partner-name={data.name}
+                aria-controls={`partner-card-${id}`}
                 aria-pressed="false"
               >
                 <span class="ap-hub-node__top">
@@ -421,6 +436,8 @@ const institutionalProof = [
           })}
         </div>
 
+        <p class="ap-hub__hint">Selecciona un especialista para destacar su ficha debajo.</p>
+        <p class="sr-only" aria-live="polite" data-hub-status></p>
         <p class="ap-hub__halo">
           <strong>Áreas en expansión según operación:</strong> Jurídico e inmobiliario · Fiscal y patrimonial · Financiación hipotecaria · Arquitectura y área técnica
         </p>
@@ -431,7 +448,7 @@ const institutionalProof = [
           const firstName = data.name.split(' ')[0];
           const isSoftSides = id === 'santiago-martinez';
           return (
-            <article class="ap-partner-teaser" data-partner-card={id}>
+            <article class="ap-partner-teaser" id={`partner-card-${id}`} data-partner-card={id}>
               <div class="ap-partner-teaser__media ap-partner-teaser__media--photo">
                 {data.photo ? (
                   <img
@@ -611,7 +628,7 @@ const institutionalProof = [
       const belowFold: HTMLElement[] = [];
       traced.forEach((el) => {
         const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.98 && rect.bottom > 0) {
+        if (rect.top < window.innerHeight * 0.98) {
           el.classList.add('is-traced');
         } else {
           belowFold.push(el);
@@ -625,7 +642,7 @@ const institutionalProof = [
             entry.target.classList.add('is-traced');
             traceObserver.unobserve(entry.target);
           });
-        }, { threshold: 0.15 });
+        }, { threshold: 0.05 });
         belowFold.forEach((el) => traceObserver.observe(el));
       }
     }
@@ -634,6 +651,7 @@ const institutionalProof = [
     if (diffBoard) {
       diffBoard.classList.add('is-interactive');
       const switches = diffBoard.querySelectorAll<HTMLButtonElement>('[data-diff-switch]');
+      const diffStatus = diffBoard.querySelector<HTMLElement>('[data-diff-status]');
       switches.forEach((btn) => {
         btn.addEventListener('click', () => {
           const target = btn.dataset.diffSwitch ?? 'representation';
@@ -641,6 +659,11 @@ const institutionalProof = [
           switches.forEach((other) => {
             other.setAttribute('aria-pressed', String(other === btn));
           });
+          if (diffStatus) {
+            diffStatus.textContent = target === 'intermediation'
+              ? 'Mostrando Intermediación tradicional'
+              : 'Mostrando Representación Alfaro & Partners';
+          }
         });
       });
     }
@@ -649,6 +672,7 @@ const institutionalProof = [
     if (hub) {
       const nodes = hub.querySelectorAll<HTMLButtonElement>('[data-partner-node]');
       const cards = document.querySelectorAll<HTMLElement>('[data-partner-card]');
+      const hubStatus = hub.querySelector<HTMLElement>('[data-hub-status]');
       nodes.forEach((node) => {
         node.addEventListener('click', () => {
           const id = node.dataset.partnerNode ?? '';
@@ -660,6 +684,11 @@ const institutionalProof = [
           cards.forEach((card) => {
             card.classList.toggle('is-highlighted', Boolean(next) && card.dataset.partnerCard === next);
           });
+          if (hubStatus) {
+            hubStatus.textContent = next
+              ? `Ficha destacada: ${node.dataset.partnerName ?? next}`
+              : 'Selección de especialista limpiada';
+          }
         });
       });
     }
