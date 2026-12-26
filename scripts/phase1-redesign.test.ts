@@ -75,6 +75,7 @@ test('Santiago dossier keeps PR #19 booking fallback and leaks no private contac
   assert.equal(dossier.includes('wa.me/'), false, 'Santiago dossier must not expose wa.me link');
   assert.equal(dossier.includes('href="mailto:'), false, 'Santiago dossier must not expose mailto: link');
   assert.ok(dossier.includes('portrait-cutout--soft-sides'), 'Expected soft-sides blend on Santiago portrait');
+  assert.ok(dossier.includes('data-hero-primary-cta'), 'Expected data-hero-primary-cta on Santiago dossier');
 });
 
 test('cookies page discloses GA4 honestly while remaining noindex and script-free', () => {
@@ -97,6 +98,8 @@ test('homepage satisfies Variante A content, copy, accessibility, and CTA requir
   assert.equal(html.includes('downloads/guia-herencias-inmobiliarias.pdf'), false, 'Homepage must keep Herencias PDF behind the Herencias page');
   assert.ok(html.includes('herencias-inmobiliarias/'), 'Homepage must link to the Herencias page');
   assert.ok(readDist('herencias-inmobiliarias/index.html').includes('downloads/guia-herencias-inmobiliarias.pdf'), 'Herencias page must offer PDF download');
+  assert.ok(html.includes('id="hero-monogram-replay"'), 'Expected interactive monogram replay button behind hero portrait');
+  assert.equal(html.includes('ap-home-hero__monogram'), false, 'Homepage hero must not render duplicate static monogram');
   assert.ok(html.includes('viewBox="0 0 104.15306 100.81369"'), 'Expected official A&P monogram viewBox in homepage hero');
   assert.ok(html.includes('pathLength="1"'), 'Expected traced monogram pathLength="1" in homepage hero');
   assert.ok(html.includes('data-cta-location="home-hero"'), 'Expected home-hero CTA location');
@@ -117,13 +120,26 @@ test('homepage satisfies Variante A content, copy, accessibility, and CTA requir
   assert.equal(html.includes('ap-decision__audience'), false, 'Home decisions must not include eyebrow-like audience labels');
   assert.ok(html.includes('data-hero-primary-cta'), 'Expected data-hero-primary-cta for sticky bar gating');
   assert.ok(html.includes('has-hero-cta'), 'Expected progressive sticky bar gating script');
-  // Diagram #2 (1 interlocutor -> Red coordinada)
+  // Diagram #2 (Unified hub: 1 interlocutor -> Red coordinada, zero duplicate partner cards)
   assert.match(html, /1 único interlocutor/);
   assert.match(html, /No es una franquicia/);
   assert.match(html, /Núcleo interno:/);
+  assert.equal(html.includes('ap-partners-bridge__grid'), false, 'Partners hub must not duplicate cards below');
+  assert.equal(html.includes('ap-partner-teaser'), false, 'Partners hub must not render duplicate teaser cards');
+  assert.ok(html.includes('ap-hub-card'), 'Expected unified ap-hub-card nodes');
+  assert.ok(html.includes('data-partner-detail="lora-galeva"'), 'Expected in-place detail panel for Lora Galeva');
+  assert.ok(html.includes('data-partner-detail="santiago-martinez"'), 'Expected in-place detail panel for Santiago Martínez');
+  assert.ok(html.includes('ap-hub__rails--desktop'), 'Expected desktop horizontal hub SVG rails');
+  assert.ok(html.includes('ap-hub__rails--mobile'), 'Expected mobile vertical hub SVG rails');
   assert.match(html, /Agente Inmobiliario Registrado \(AIR\)/);
   assert.match(html, /COAPI, nº 2108/);
   assert.match(html, /1994/);
+  // Closing CTA uses primary gold button
+  assert.match(html, /id="contacto"[\s\S]*?data-cta-location="home-footer"[\s\S]*?btn btn--primary btn--lg/);
+  // Contextual topic routing hooks
+  assert.ok(html.includes('data-contact-topic="vender"'), 'Expected contextual contact topic for vender');
+  assert.ok(html.includes('data-contact-topic="alquilar"'), 'Expected contextual contact topic for alquilar');
+  assert.ok(html.includes('data-contact-topic="comprar"'), 'Expected contextual contact topic for comprar');
   // Dynamic verified press count and single dominant storefront photo
   assert.match(html, /24 referencias publicadas/);
   assert.ok(html.includes('fachada-narvaez-31'), 'Expected fachada-narvaez-31 on Home close');
