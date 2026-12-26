@@ -110,20 +110,31 @@ test('homepage satisfies Variante A content, copy, accessibility, and CTA requir
   // Diagram #1 (Intermediación tradicional vs. Representación A&P)
   assert.match(html, /Intermediación tradicional/);
   assert.match(html, /Representación Alfaro &amp; Partners/);
+  assert.match(html, /Tú \+ A&amp;P/);
   assert.match(html, /Se centra en la persona/);
   assert.match(html, /Aporta valor antes de decidir/);
+  assert.match(html, /Nunca recomendaremos vender una vivienda si creemos que existe una alternativa mejor/);
+  assert.equal(html.includes('ap-decision__audience'), false, 'Home decisions must not include eyebrow-like audience labels');
+  assert.ok(html.includes('data-hero-primary-cta'), 'Expected data-hero-primary-cta for sticky bar gating');
+  assert.ok(html.includes('has-hero-cta'), 'Expected progressive sticky bar gating script');
   // Diagram #2 (1 interlocutor -> Red coordinada)
   assert.match(html, /1 único interlocutor/);
   assert.match(html, /No es una franquicia/);
+  assert.match(html, /Núcleo interno:/);
   assert.match(html, /Agente Inmobiliario Registrado \(AIR\)/);
   assert.match(html, /COAPI, nº 2108/);
   assert.match(html, /1994/);
-  // Dynamic verified press count and deduplicated office photo
-  assert.match(html, /27 referencias publicadas/);
-  const roomMatches = html.match(/sala-narvaez-31/g) ?? [];
-  assert.equal(roomMatches.length, 1, `Expected sala-narvaez-31 only once on Home, saw ${roomMatches.length}`);
-  assert.match(html, /9 etapas en 3 fases/);
-  assert.match(html, /L–V 10:30–19:00 · S 10:30–13:30/);
+  // Dynamic verified press count and single dominant storefront photo
+  assert.match(html, /24 referencias publicadas/);
+  assert.ok(html.includes('fachada-narvaez-31'), 'Expected fachada-narvaez-31 on Home close');
+  assert.equal(html.includes('sala-narvaez-31'), false, 'Home close must drop sala-narvaez-31 (motivational vinyl)');
+  assert.equal(html.includes('rotulo-alfaro-partners'), false, 'Home close must drop duplicate rotulo-alfaro-partners');
+  assert.match(html, /9 pasos ordenados/);
+  assert.match(html, /sábados cerrados en festivos/);
+
+  const actualidadHtml = readDist('actualidad/index.html');
+  assert.equal(/Entrada de ejemplo/i.test(actualidadHtml), false, 'Actualidad must not ship placeholder text');
+  assert.equal(/Pieza seleccionada como ejemplo/i.test(actualidadHtml), false, 'Actualidad must not ship placeholder text');
 });
 
 test('partners directory and dossiers include tracking attributes and zero eyebrows', () => {

@@ -456,6 +456,16 @@ const schema = {
       if (event.matches) closeDrawer(false);
     });
 
+    const heroPrimaryCta = document.querySelector('[data-hero-primary-cta]');
+    if (heroPrimaryCta && 'IntersectionObserver' in window) {
+      document.body.classList.add('has-hero-cta');
+      const stickyObserver = new IntersectionObserver((entries) => {
+        const visible = entries.some((entry) => entry.isIntersecting);
+        document.body.classList.toggle('is-sticky-bar-visible', !visible);
+      }, { threshold: 0.1 });
+      stickyObserver.observe(heroPrimaryCta);
+    }
+
     // GA4 lead tracking: one delegated capture-phase listener covers every
     // current and future CTA. All CTAs open target="_blank", so the document is
     // never unloaded -- no preventDefault/event_callback needed.
