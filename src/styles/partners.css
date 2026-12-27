@@ -299,9 +299,9 @@
 .partner-card__portrait img.portrait-cutout--soft-sides {
   object-fit: contain;
   object-position: center bottom;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%);
   -webkit-mask-composite: source-over;
-  mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%);
   mask-composite: add;
   filter: brightness(.92) contrast(1.04) saturate(.94);
 }

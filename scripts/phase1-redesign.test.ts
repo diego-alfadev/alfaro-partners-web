@@ -256,3 +256,19 @@ test('actualidad only advertises LinkedIn when it lists LinkedIn entries', () =>
   const html = readDist('actualidad/index.html');
   assert.doesNotMatch(html, /vídeo, LinkedIn y artículos/);
 });
+
+test('Libre Baskerville ships a real 700 face', () => {
+  assert.match(source('astro.config.mjs'), /weights:\s*\[400, 700\]/);
+});
+
+test('mobile sticky bar waits for the property hero to leave the screen', () => {
+  assert.match(source('src/layouts/BaseLayout.astro'), /querySelector\('\[data-hero-primary-cta\], \.property-hero'\)/);
+});
+
+test('Santiago side fade spans at least 12% on each edge', () => {
+  for (const file of ['src/styles/components.css', 'src/styles/partners.css']) {
+    const stops = [...source(file).matchAll(/linear-gradient\(to right, transparent 0%, #000 (\d+)%, #000 (\d+)%/g)];
+    assert.ok(stops.length > 0, file);
+    for (const [, start, end] of stops) assert.ok(Number(start) >= 12 && Number(end) <= 88, `${file}: ${start}/${end}`);
+  }
+});

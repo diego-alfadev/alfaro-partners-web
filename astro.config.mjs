@@ -32,7 +32,7 @@ export default defineConfig({
       provider: fontProviders.google(),
       name: 'Libre Baskerville',
       cssVariable: '--font-display-src',
-      weights: [400],
+      weights: [400, 700],
       styles: ['normal', 'italic'],
       subsets: ['latin', 'latin-ext'],
     },

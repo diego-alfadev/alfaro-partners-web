@@ -479,7 +479,7 @@ const schema = {
       window.addEventListener('scroll', syncHeader, { passive: true });
     }
 
-    const heroPrimaryCta = document.querySelector('[data-hero-primary-cta]');
+    const heroPrimaryCta = document.querySelector('[data-hero-primary-cta], .property-hero');
     if (heroPrimaryCta && 'IntersectionObserver' in window) {
       document.body.classList.add('has-hero-cta');
       const stickyObserver = new IntersectionObserver((entries) => {
