@@ -111,11 +111,10 @@
   transform: translate(-50%, -50%);
 }
 .heritage-hero__monogram path {
-  fill: var(--color-gold);
-  fill-opacity: .18;
+  fill: none;
   stroke: var(--color-gold);
   stroke-width: .9;
-  stroke-opacity: .56;
+  stroke-opacity: .22;
   stroke-linejoin: round;
 }
 .heritage-hero__portrait {
