@@ -1,0 +1,403 @@
+/* /herencias-inmobiliarias/ · Variante A · Firma */
+
+.heritage-hero {
+  position: relative;
+  overflow: clip;
+  padding-top: calc(var(--header-h) + clamp(2.25rem, 4vw, 3.5rem));
+  border-bottom: var(--hairline);
+  background: radial-gradient(ellipse 52% 68% at 78% 42%, rgba(201, 164, 74, .14), transparent 68%);
+}
+.heritage-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr);
+  gap: clamp(1.5rem, 3vw, 3rem);
+  align-items: end;
+}
+.heritage-hero__copy {
+  display: grid;
+  gap: var(--space-5);
+  align-content: end;
+  max-width: 42rem;
+  padding-bottom: clamp(3rem, 4.5vw, 4.25rem);
+}
+.heritage-hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.55rem, 1.65rem + 3.4vw, 5.1rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -.018em;
+  color: var(--color-offwhite);
+  text-wrap: balance;
+}
+.heritage-hero__lede {
+  margin: 0;
+  max-width: 46ch;
+  font-size: clamp(1rem, .35vw + .95rem, 1.125rem);
+  line-height: 1.62;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+.heritage-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+}
+.heritage-hero__path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--hairline-strong);
+}
+.heritage-hero__path p {
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--color-quill);
+}
+.heritage-hero__path strong {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 400;
+  color: var(--color-gold-soft);
+}
+.heritage-hero__path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.heritage-hero__path li {
+  display: flex;
+  align-items: center;
+}
+.heritage-hero__path li + li::before {
+  content: "";
+  width: clamp(.75rem, 2vw, 1.75rem);
+  height: 1px;
+  background: rgba(201, 164, 74, .55);
+}
+.heritage-hero__path a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .875rem;
+  border: 1px solid rgba(201, 164, 74, .3);
+  font-size: .8125rem;
+  font-weight: 500;
+  color: var(--color-offwhite);
+  transition: border-color var(--t-fast), color var(--t-fast);
+}
+.heritage-hero__path a:hover {
+  border-color: var(--color-gold);
+  color: var(--color-gold-light);
+}
+.heritage-hero__media {
+  position: relative;
+  display: grid;
+  place-items: end center;
+}
+.heritage-hero__monogram {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: clamp(20rem, 32vw, 30rem);
+  height: auto;
+  overflow: visible;
+  transform: translate(-50%, -50%);
+}
+.heritage-hero__monogram path {
+  fill: var(--color-gold);
+  fill-opacity: .18;
+  stroke: var(--color-gold);
+  stroke-width: .9;
+  stroke-opacity: .56;
+  stroke-linejoin: round;
+}
+.heritage-hero__portrait {
+  position: relative;
+  display: block;
+  width: min(100%, 29rem);
+  height: auto;
+  aspect-ratio: 800 / 1040;
+  object-fit: cover;
+  object-position: top;
+  -webkit-mask-image: linear-gradient(#000 82%, transparent);
+  mask-image: linear-gradient(#000 82%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heritage-hero__monogram path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: heritage-trace 1150ms var(--ease-out) forwards;
+  }
+  .heritage-hero__monogram path:nth-child(2) { animation-delay: 180ms; }
+  .heritage-hero__monogram path:nth-child(3) { animation-delay: 340ms; }
+}
+@keyframes heritage-trace { to { stroke-dashoffset: 0; } }
+
+.heritage-split {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(2rem, 6vw, 6rem);
+  align-items: start;
+}
+.heritage-split h2 { max-width: 18ch; text-wrap: balance; }
+.heritage-prose {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--measure);
+}
+.heritage-prose p {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+.heritage-prose strong { color: var(--color-offwhite); }
+
+.heritage-chapter {
+  padding-top: clamp(2rem, 4vw, 3rem);
+  border-top: var(--hairline-strong);
+  scroll-margin-top: calc(var(--header-h) + var(--space-4));
+}
+.heritage-chapter + .heritage-chapter { margin-top: clamp(2rem, 4vw, 3rem); }
+.heritage-chapter__phase {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.4rem + 2vw, 3.25rem);
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--color-gold-soft);
+}
+.heritage-chapter__title {
+  margin: var(--space-3) 0 0;
+  max-width: 22ch;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.35;
+  color: var(--color-offwhite);
+  text-wrap: balance;
+}
+.heritage-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.heritage-steps li {
+  position: relative;
+  padding: 0 0 var(--space-6) 4rem;
+}
+.heritage-steps li:last-child { padding-bottom: 0; }
+.heritage-steps li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 2.75rem auto 0 calc(1.375rem - .5px);
+  width: 1px;
+  background: linear-gradient(rgba(201, 164, 74, .7), rgba(201, 164, 74, .2));
+}
+.heritage-steps__node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(201, 164, 74, .55);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  color: var(--color-gold-light);
+  font-variant-numeric: tabular-nums;
+}
+.heritage-steps strong {
+  display: block;
+  padding-top: .625rem;
+  font-size: 1.0625rem;
+  color: var(--color-offwhite);
+}
+.heritage-steps p {
+  margin: var(--space-2) 0 0;
+  max-width: 52ch;
+  line-height: 1.65;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+
+.heritage-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 clamp(2rem, 5vw, 4rem);
+}
+.heritage-value {
+  padding: var(--space-6) 0;
+  border-top: var(--hairline-strong);
+}
+.heritage-value h3,
+.heritage-strategies h3,
+.heritage-risks h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, .6vw + 1.05rem, 1.5rem);
+  font-weight: 400;
+  color: var(--color-offwhite);
+}
+.heritage-value p {
+  margin: var(--space-3) 0 0;
+  max-width: 46ch;
+  line-height: 1.65;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+.heritage-value--reference {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border: 1px solid rgba(201, 164, 74, .5);
+  background: rgba(201, 164, 74, .07);
+}
+.heritage-value--reference h3 {
+  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem);
+  color: var(--color-gold-soft);
+}
+.heritage-value--reference p { color: var(--color-offwhite); }
+.heritage-values__note {
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-5);
+  border-top: var(--hairline-strong);
+  max-width: var(--measure);
+  color: var(--color-quill);
+  text-wrap: pretty;
+}
+
+.heritage-strategies article {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  gap: var(--space-4) var(--space-6);
+  align-items: baseline;
+  padding: var(--space-6) 0;
+  border-top: var(--hairline-strong);
+}
+.heritage-strategies h3 { color: var(--color-gold-soft); }
+.heritage-strategies dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+  margin: 0;
+}
+.heritage-strategies dt {
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--color-quill);
+}
+.heritage-strategies dd {
+  margin: var(--space-2) 0 0;
+  line-height: 1.6;
+  color: var(--color-offwhite);
+  text-wrap: pretty;
+}
+
+.heritage-risks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.5rem, 4vw, 3rem);
+}
+.heritage-risks ul {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.heritage-risks li {
+  position: relative;
+  padding: var(--space-3) 0 var(--space-3) 1.5rem;
+  border-top: var(--hairline-strong);
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+.heritage-risks li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(var(--space-3) + .7em);
+  width: .625rem;
+  height: 1px;
+  background: var(--color-gold);
+}
+
+.heritage-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: center;
+}
+.heritage-guide__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  outline: var(--hairline-strong);
+  outline-offset: -1px;
+}
+.heritage-guide__copy {
+  display: grid;
+  gap: var(--space-5);
+}
+.heritage-guide__copy p {
+  margin: 0;
+  max-width: 48ch;
+  line-height: 1.65;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+.heritage-guide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+}
+.heritage-guide__actions .btn span {
+  font-size: .75rem;
+  font-weight: 500;
+  opacity: .8;
+}
+
+@media (max-width: 960px) {
+  .heritage-hero__grid,
+  .heritage-split,
+  .heritage-guide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heritage-hero__copy { display: contents; }
+  .heritage-hero__copy > .ap-breadcrumb { order: 0; }
+  .heritage-hero__title { order: 1; }
+  .heritage-hero__media { order: 2; border-bottom: var(--hairline); }
+  .heritage-hero__lede { order: 3; }
+  .heritage-hero__actions { order: 4; }
+  .heritage-hero__path { order: 5; margin-bottom: var(--space-8); }
+  .heritage-hero__monogram { width: 14rem; top: 48%; }
+  .heritage-hero__portrait {
+    width: min(100%, 17rem);
+    aspect-ratio: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .heritage-hero { padding-top: calc(var(--header-h) + 1rem); }
+  .heritage-hero__grid { gap: var(--space-3); }
+  .heritage-hero__title { font-size: clamp(2rem, 8vw, 2.5rem); }
+  .heritage-hero__actions .btn,
+  .heritage-guide__actions .btn { width: 100%; }
+  .heritage-values,
+  .heritage-risks,
+  .heritage-strategies article,
+  .heritage-strategies dl { grid-template-columns: minmax(0, 1fr); }
+  .heritage-value--reference { grid-column: auto; grid-row: auto; margin-top: var(--space-2); }
+}
