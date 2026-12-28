@@ -84,6 +84,12 @@ test('dossier falls back to booking for a partner without WhatsApp', () => {
   assert.match(source('src/pages/partners/[slug].astro'), /data\.contact\?\.whatsapp \?\? booking\.url/);
 });
 
+test('hidden mobile bar takes its links out of the focus order', () => {
+  const css = source('src/styles/components.css');
+  assert.match(css, /body\.has-hero-cta \.mobile-sticky-bar \{[^}]*visibility: hidden/);
+  assert.match(css, /body\.has-hero-cta\.is-sticky-bar-visible \.mobile-sticky-bar \{[^}]*visibility: visible/);
+});
+
 test('cookies page discloses GA4 honestly while remaining noindex and script-free', () => {
   const html = readDist('cookies/index.html');
   assert.match(html, /Google Analytics 4/);
