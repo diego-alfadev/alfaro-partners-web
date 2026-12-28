@@ -36,3 +36,8 @@ test('herencias follows the Firma system on its first screen', () => {
 test('herencias numbers its nine process steps across the three phases', () => {
   assert.deepEqual([...main.matchAll(/<ol[^>]*class="heritage-steps"[^>]*start="(\d)"/g)].map((m) => m[1]), ['1', '4', '7']);
 });
+
+test('herencias states the limits of the guide next to its download', () => {
+  const guide = main.match(/heritage-guide__copy[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.match(guide, /Esta guía orienta la decisión inmobiliaria y la coordinación familiar; no sustituye asesoramiento jurídico ni fiscal especializado\./);
+});

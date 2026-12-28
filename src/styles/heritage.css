@@ -368,6 +368,10 @@
   font-weight: 500;
   opacity: .8;
 }
+.heritage-guide__copy .heritage-guide__disclaimer {
+  color: var(--color-quill);
+  font-size: .8125rem;
+}
 
 @media (max-width: 960px) {
   .heritage-hero__grid,
