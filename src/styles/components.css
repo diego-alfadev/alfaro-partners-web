@@ -3976,6 +3976,7 @@ body {
 }
 .ap-zone-siblings__link:hover { color: var(--color-offwhite); }
 
+.ap-zones-hub__lede { text-wrap: pretty; }
 .ap-zones-hub-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
