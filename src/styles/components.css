@@ -1548,6 +1548,7 @@ main > section.section:first-child { padding-top: calc(var(--header-h) + var(--s
   font-size: .86rem;
 }
 .media-hub-hero__stat strong {
+  display: block;
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 1.5rem;
@@ -1737,7 +1738,6 @@ main > section.section:first-child { padding-top: calc(var(--header-h) + var(--s
 }
 @media (max-width: 1080px) {
   .authority-teaser__shell,
-  .media-hub-hero__shell,
   .media-featured-grid,
   .media-grid,
   .media-toolbar__top {
@@ -1748,6 +1748,11 @@ main > section.section:first-child { padding-top: calc(var(--header-h) + var(--s
   }
   .media-result-count {
     text-align: left;
+  }
+}
+@media (max-width: 900px) {
+  .media-hub-hero__shell {
+    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 720px) {
