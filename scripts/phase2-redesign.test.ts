@@ -41,3 +41,16 @@ test('herencias states the limits of the guide next to its download', () => {
   const guide = main.match(/heritage-guide__copy[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.match(guide, /Esta guía orienta la decisión inmobiliaria y la coordinación familiar; no sustituye asesoramiento jurídico ni fiscal especializado\./);
 });
+
+const news = readFileSync(join(import.meta.dirname, '..', 'dist', 'actualidad', 'index.html'), 'utf8');
+const newsMain = news.match(/<main[\s\S]*<\/main>/)?.[0] ?? '';
+
+test('actualidad follows the Firma system without touching the archive', () => {
+  assert.equal(newsMain.includes('class="eyebrow"'), false, 'No eyebrows');
+  assert.equal(newsMain.includes('italic-gold'), false, 'Roman accent only');
+  assert.match(newsMain, /class="ap-breadcrumb"/);
+  assert.match(newsMain, /<a[^>]*data-hero-primary-cta[^>]*>\s*Buscar en el archivo/);
+  for (const hook of ['id="archivo"', 'data-media-toolbar', 'data-media-search', 'data-media-chip', 'data-media-grid', 'data-media-empty']) {
+    assert.ok(newsMain.includes(hook), `Missing archive hook: ${hook}`);
+  }
+});
