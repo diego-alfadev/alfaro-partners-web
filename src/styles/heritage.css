@@ -382,9 +382,9 @@
   .heritage-hero__lede { order: 3; }
   .heritage-hero__actions { order: 4; }
   .heritage-hero__path { order: 5; margin-bottom: var(--space-8); }
-  .heritage-hero__monogram { width: 14rem; top: 48%; }
+  .heritage-hero__monogram { width: 19rem; top: 48%; }
   .heritage-hero__portrait {
-    width: min(100%, 17rem);
+    width: min(100%, 22rem);
     aspect-ratio: 1;
   }
 }
@@ -393,6 +393,8 @@
   .heritage-hero { padding-top: calc(var(--header-h) + 1rem); }
   .heritage-hero__grid { gap: var(--space-3); }
   .heritage-hero__title { font-size: clamp(2rem, 8vw, 2.5rem); }
+  .heritage-hero__monogram { width: 14rem; }
+  .heritage-hero__portrait { width: min(100%, 17rem); }
   .heritage-hero__actions .btn,
   .heritage-guide__actions .btn { width: 100%; }
   .heritage-values,
