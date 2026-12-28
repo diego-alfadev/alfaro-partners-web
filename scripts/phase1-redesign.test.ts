@@ -64,18 +64,24 @@ test('desktop nav marks aria-current="page" on active sections and omits Herenci
   }
 });
 
-test('Santiago dossier keeps PR #19 booking fallback and leaks no private contact links', () => {
+test('Santiago dossier shows the direct contact published for him', () => {
+  const { contact } = JSON.parse(source('src/data/partners/santiago-martinez.json'));
   const html = readDist('partners/santiago-martinez/index.html');
   const articleMatch = html.match(/<article class="partner-dossier">([\s\S]*?)<\/article>/);
   assert.ok(articleMatch, 'Expected <article class="partner-dossier">');
   const dossier = articleMatch[1];
 
-  assert.ok(dossier.includes('https://calendar.app.google/XVToXQ879KGeQ9qg6'), 'Expected Google Calendar fallback');
-  assert.equal(dossier.includes('href="tel:'), false, 'Santiago dossier must not expose tel: link');
-  assert.equal(dossier.includes('wa.me/'), false, 'Santiago dossier must not expose wa.me link');
-  assert.equal(dossier.includes('href="mailto:'), false, 'Santiago dossier must not expose mailto: link');
+  assert.ok(dossier.includes(`href="${contact.whatsapp}"`), 'Expected WhatsApp link');
+  assert.ok(dossier.includes(`href="tel:${contact.phone}"`), 'Expected phone link');
+  assert.ok(dossier.includes(`href="mailto:${contact.email}"`), 'Expected email link');
+  assert.ok(dossier.includes('data-contact-method="whatsapp"'), 'Expected WhatsApp as the primary method');
+  assert.equal(dossier.includes('a través de Google Calendar'), false, 'Calendar note must not sit next to direct contact');
   assert.ok(dossier.includes('portrait-cutout--soft-sides'), 'Expected soft-sides blend on Santiago portrait');
   assert.ok(dossier.includes('data-hero-primary-cta'), 'Expected data-hero-primary-cta on Santiago dossier');
+});
+
+test('dossier falls back to booking for a partner without WhatsApp', () => {
+  assert.match(source('src/pages/partners/[slug].astro'), /data\.contact\?\.whatsapp \?\? booking\.url/);
 });
 
 test('cookies page discloses GA4 honestly while remaining noindex and script-free', () => {
