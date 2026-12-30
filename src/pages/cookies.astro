@@ -4,22 +4,29 @@ import { BUSINESS_INFO } from '../lib/constants';
 ---
 
 <BaseLayout
-  title="Cookies · Alfaro & Partners"
-  description="Política de cookies provisional de Alfaro & Partners pendiente de revisión jurídica."
+  title="Cookies y analítica · Alfaro & Partners"
+  description="Información sobre el uso de cookies técnicas, analítica agregada con Google Analytics 4 y servicios externos enlazados desde Alfaro & Partners."
   path="cookies/"
   robots="noindex, follow"
 >
   <section class="section">
     <div class="wrap wrap--prose prose">
-      <p class="eyebrow">Cookies</p>
       <h1 class="section-head__title">Política de cookies</h1>
       <p>
-        Esta página es un placeholder operativo mientras se incorpora la política de cookies definitiva.
-        En esta versión de lanzamiento no se ha incorporado analítica propia ni un sistema de seguimiento
-        publicitario dentro del sitio.
+        En las páginas públicas e indexables en producción se carga <strong>Google Analytics 4</strong>
+        (<code>gtag.js</code>) para obtener estadísticas agregadas de visita e interacción con los enlaces de
+        contacto (reserva de cita, WhatsApp, teléfono, correo electrónico y canales de partners). Esta medición
+        no se utiliza para seguimiento publicitario ni perfilado comercial de terceros.
       </p>
       <p>
-        Si tienes dudas sobre el uso de cookies o servicios externos enlazados desde la web, escribe a{' '}
+        Las páginas legales y no indexables (como este aviso) no cargan el script de analítica. Además, la web
+        enlaza a servicios externos sujetos a sus propias políticas de cookies y privacidad: Google Calendar
+        (reserva de citas), WhatsApp y Google Maps.
+      </p>
+      <p>
+        Esta página tiene carácter informativo provisional pendiente de revisión jurídica definitiva. Puedes
+        gestionar o bloquear las cookies desde la configuración de tu navegador. Si tienes cualquier duda sobre
+        el uso de cookies o servicios externos, escribe a{' '}
         <a class="text-gold" href={`mailto:${BUSINESS_INFO.email}`}>{BUSINESS_INFO.email}</a>.
       </p>
     </div>

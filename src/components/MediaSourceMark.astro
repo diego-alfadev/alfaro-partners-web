@@ -1,0 +1,54 @@
+---
+interface Props {
+  source: string;
+  size?: 'sm' | 'md';
+  standalone?: boolean;
+}
+
+const {
+  source,
+  size = 'sm',
+  standalone = false,
+} = Astro.props;
+
+const key = source.trim().toLowerCase();
+const a11yProps = standalone
+  ? { role: 'img' as const, 'aria-label': source }
+  : { 'aria-hidden': 'true' as const };
+---
+
+<span class:list={['ap-source-mark', `ap-source-mark--${size}`]} {...a11yProps}>
+  {key === 'cope' ? (
+    <span class="ap-mark ap-mark--cope">
+      <span class="ap-mark__word">COPE</span>
+      <span class="ap-mark__rule" aria-hidden="true"></span>
+    </span>
+  ) : key === 'cadena ser' ? (
+    <span class="ap-mark ap-mark--ser">
+      <span class="ap-mark__sub">Cadena</span>
+      <span class="ap-mark__word">SER</span>
+    </span>
+  ) : key.includes('forbes') ? (
+    <span class="ap-mark ap-mark--forbes">Forbes</span>
+  ) : key.includes('idealista') ? (
+    <span class="ap-mark ap-mark--idealista">
+      <span class="ap-mark__word">idealista</span>
+      <span class="ap-mark__slash">/news</span>
+    </span>
+  ) : key.includes('eleconomista') ? (
+    <span class="ap-mark ap-mark--economista">elEconomista</span>
+  ) : key === 'europa press' ? (
+    <span class="ap-mark ap-mark--europapress">
+      <span class="ap-mark__dot" aria-hidden="true">ep</span>
+      <span class="ap-mark__word">europa press</span>
+    </span>
+  ) : key === 'el español' ? (
+    <span class="ap-mark ap-mark--espanol">EL ESPAÑOL</span>
+  ) : key.includes('eldiario') ? (
+    <span class="ap-mark ap-mark--eldiario">elDiario.es</span>
+  ) : key.includes('notariado') || key.includes('escritura pública') ? (
+    <span class="ap-mark ap-mark--notariado">NOTARIADO</span>
+  ) : (
+    <span class="ap-mark ap-mark--text">{source}</span>
+  )}
+</span>

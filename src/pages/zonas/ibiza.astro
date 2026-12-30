@@ -1,13 +1,18 @@
 ---
+import { Image } from 'astro:assets';
+import { Icon } from 'astro-icon/components';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { BUSINESS_INFO } from '../../lib/constants';
 import { buildListingEntries } from '../../data/listings';
+import ibizaArquitectura from '../../assets/rediseno/02-ibiza-arquitectura.png';
 
-const { booking } = BUSINESS_INFO;
+const { booking, zones } = BUSINESS_INFO;
 const hasIbizaListing = buildListingEntries().some(({ listing }) => listing.location.neighborhood === 'Ibiza');
 const basePath = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
+const withBase = (value: string) => `${basePath}${value.replace(/^\/+/, '')}`;
+const siblingZones = zones.filter((z) => z.href !== '/zonas/ibiza/');
 ---
 
 <BaseLayout
@@ -15,22 +20,42 @@ const basePath = import.meta.env.BASE_URL.endsWith('/')
   description="Vivir en el barrio de Ibiza, Madrid: proximidad al Retiro, vida de barrio y decisiones inmobiliarias con criterio."
   path="zonas/ibiza/"
 >
+  <section class="ap-zone-hero" aria-labelledby="zone-hero-title">
+    <div class="ap-zone-hero__media" aria-hidden="true">
+      <Image src={ibizaArquitectura} alt="" width={1152} height={864} format="webp" quality={82} priority />
+    </div>
+    <div class="ap-zone-hero__scrim" aria-hidden="true"></div>
+    <div class="wrap ap-zone-hero__inner rise">
+      <nav class="ap-breadcrumb" aria-label="Migas de pan">
+        <a href={withBase('')}>Inicio</a>
+        <span aria-hidden="true">/</span>
+        <a href={withBase('zonas/')}>Zonas</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Ibiza</span>
+      </nav>
+      <h1 id="zone-hero-title" class="ap-zone-hero__title">Vivir en Ibiza, Madrid: barrio, Retiro y decisión</h1>
+      <p class="ap-zone-hero__lede">
+        Ibiza, en Madrid, es una zona con vida de barrio y una relación directa con el
+        entorno de Retiro. Su atractivo está en la mezcla entre proximidad, servicios,
+        restauración, movilidad y una demanda que valora lo cotidiano.
+      </p>
+      <div class="ap-zone-hero__actions">
+        <a class="btn btn--primary btn--lg" href={booking.url} target="_blank" rel="noopener noreferrer" data-hero-primary-cta>
+          Hablar sobre Ibiza
+        </a>
+        {hasIbizaListing ? (
+          <a class="btn btn--ghost btn--lg" href={withBase('inmuebles/')}>Explorar inmuebles en Ibiza</a>
+        ) : (
+          <a class="btn btn--ghost btn--lg" href={withBase('partners/')}>Ver red de partners</a>
+        )}
+      </div>
+    </div>
+  </section>
+
   <section class="section">
     <div class="wrap">
-      <header class="section-head">
-        <span class="eyebrow">Madrid centro · Barrio de Ibiza</span>
-        <h1 class="section-head__title">Vivir en Ibiza, Madrid: barrio, Retiro y decisión</h1>
-        <hr class="hr-gold">
-        <p class="section-head__lede">
-          Ibiza, en Madrid, es una zona con vida de barrio y una relación directa con el
-          entorno de Retiro. Su atractivo está en la mezcla entre proximidad, servicios,
-          restauración, movilidad y una demanda que valora lo cotidiano.
-        </p>
-      </header>
-
       <div class="split split--compromiso">
         <div class="split__content">
-          <p class="eyebrow" style="margin-bottom: var(--space-6)">— Enfoque de zona</p>
           <p class="split__quote" style="font-family: var(--font-display);">
             "Ibiza funciona cuando la decisión encaja con una forma concreta de vivir Madrid:
             práctica, conectada y con una escala más humana."
@@ -47,7 +72,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/')
             </p>
           </div>
           {hasIbizaListing && (
-            <a class="btn btn--secondary" href={`${basePath}inmuebles/`} style="margin-top: var(--space-8);">Explorar inmuebles en Ibiza <span aria-hidden="true">↗</span></a>
+            <a class="btn btn--ghost" href={withBase('inmuebles/')} style="margin-top: var(--space-8);">Explorar inmuebles en Ibiza <span aria-hidden="true">↗</span></a>
           )}
         </div>
         <div class="surface surface--gold" style="padding: var(--space-12);">
@@ -57,9 +82,21 @@ const basePath = import.meta.env.BASE_URL.endsWith('/')
             <li><span class="text-gold">▸</span> La calidad de finca, orientación, ruido y estado de conservación.</li>
             <li><span class="text-gold">▸</span> El perfil adecuado para venta, alquiler o inversión patrimonial.</li>
           </ul>
-          <a class="btn btn--primary" href={booking.url} target="_blank" rel="noopener noreferrer" style="margin-top: var(--space-8);">Hablar sobre Ibiza</a>
+          <a class="btn btn--ghost" href={booking.url} target="_blank" rel="noopener noreferrer" style="margin-top: var(--space-8);">Reservar cita de asesoría</a>
         </div>
       </div>
+
+      <nav class="ap-zone-siblings" aria-label="Otras zonas de Madrid centro">
+        <span>Otras zonas donde trabajamos</span>
+        <div class="ap-zone-siblings__links">
+          {siblingZones.map((zone) => (
+            <a class="ap-zone-siblings__link" href={withBase(zone.href)}>
+              {zone.name}
+              <Icon name="lucide:arrow-right" width="15" height="15" aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </nav>
     </div>
   </section>
 </BaseLayout>

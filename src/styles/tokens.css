@@ -19,9 +19,9 @@
   --color-obsidian-500: #2e3851;   /* divider intenso */
 
   --color-offwhite:     #eeeceb;   /* texto principal sobre navy */
-  --color-mist:         #b8bdc7;   /* texto secundario */
-  --color-quill:        #6e7686;   /* texto terciario · metadatos */
-  --color-fog:          #4a5365;   /* placeholder · disabled */
+  --color-mist:         #c3c8d2;   /* texto secundario (11.04:1 sobre #0d1322) */
+  --color-quill:        #929bad;   /* texto terciario · metadatos (6.63:1 sobre #0d1322) */
+  --color-fog:          #6b7485;   /* placeholder · disabled */
 
   --color-gold:         #c9a44a;   /* acento base */
   --color-gold-light:   #efdc9a;   /* highlight · brillo dorado */
@@ -42,22 +42,24 @@
   --font-body:        "Satoshi","Aptos","Segoe UI","Helvetica Neue",Arial,sans-serif;
   --font-mono:        ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 
-  /* Escala fluida — clamp(min, fluid, max) */
-  --fs-eyebrow:    .68rem;
+  /* Escala fluida — clamp(min, fluid, max), WCAG 1.4.4 (max <= 2.5× min) */
+  --fs-eyebrow:    .75rem;
   --fs-caption:    .75rem;
   --fs-body-sm:    .875rem;
   --fs-body:       1rem;
   --fs-body-lg:    1.125rem;
-  --fs-h4:         clamp(1.15rem, .6vw + 1rem, 1.35rem);
-  --fs-h3:         clamp(1.4rem, 1vw + 1.1rem, 1.75rem);
-  --fs-h2:         clamp(2.1rem, 2.2vw + 1rem, 3.8rem);
-  --fs-h1:         clamp(3rem, 4.3vw + 1rem, 6rem);
+  --fs-h4:         clamp(1.1rem, .95rem + .45vw, 1.3rem);
+  --fs-h3:         clamp(1.25rem, 1rem + .8vw, 1.6rem);
+  --fs-h2:         clamp(1.65rem, 1.15rem + 1.8vw, 2.75rem);
+  --fs-h1-section: clamp(1.85rem, 1.25rem + 2.2vw, 3rem);
+  --fs-h1-dossier: clamp(2rem, 1.35rem + 2.4vw, 3.25rem);
+  --fs-h1:         clamp(2.25rem, 1.5rem + 2.8vw, 3.85rem);
 
   --tracking-tight:    -.01em;
   --tracking-display:   .005em;
-  --tracking-eyebrow:   .42em;
-  --tracking-mono:      .25em;
-  --tracking-caps:      .15em;
+  --tracking-eyebrow:   .14em;
+  --tracking-mono:      .08em;
+  --tracking-caps:      .06em;
 
   --leading-display: 1.08;
   --leading-tight:   1.25;
@@ -81,7 +83,12 @@
   --space-24: 6rem;
   --space-32: 8rem;
   --space-40: 10rem;
-  --space-section: clamp(2.5rem, 8vw, 10rem);
+  --space-section: clamp(3rem, 5.5vw, 5.5rem);
+
+  /* Scrollbar surfaces */
+  --scrollbar-track:       var(--color-obsidian-1000);
+  --scrollbar-thumb:       var(--color-obsidian-600);
+  --scrollbar-thumb-hover: var(--color-gold-deep);
 
   /* ── Layout ───────────────────────────────────────────────────────────── */
   --container:        1280px;

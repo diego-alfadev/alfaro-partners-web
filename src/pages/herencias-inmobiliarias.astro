@@ -4,7 +4,10 @@ import EditorialSplit from '../components/EditorialSplit.astro';
 import { Icon } from 'astro-icon/components';
 import { Image } from 'astro:assets';
 import { BUSINESS_INFO } from '../lib/constants';
+import MonogramSvg from '../components/MonogramSvg.astro';
 import despacho from '../assets/despacho.png';
+import dossier from '../assets/rediseno/07-dossier-herencias.jpg';
+import '../styles/heritage.css';
 
 const { booking } = BUSINESS_INFO;
 const basePath = import.meta.env.BASE_URL.endsWith('/')
@@ -134,103 +137,97 @@ const breadcrumbs = [
   structuredData={structuredData}
   breadcrumbs={breadcrumbs}
 >
-  <section class="hero heritage-hero">
-    <div class="wrap">
-      <div class="hero__grid heritage-hero__grid rise">
-        <div class="hero__content heritage-hero__content">
-          <div class="hero__eyebrow-row">
-            <span class="hero__rule" aria-hidden="true"></span>
-            <span class="eyebrow">Herencias inmobiliarias</span>
-          </div>
-          <h1 class="hero__title heritage-hero__title">Entender antes de <em class="italic-gold">decidir.</em></h1>
-          <p class="hero__lede hero__lede--compact">Una herencia exige ordenar el activo, las obligaciones y las alternativas antes de decidir qué protege mejor a la familia.</p>
-          <div class="hero__cta heritage-hero__actions">
-            <a class="btn btn--primary" href={booking.url} target="_blank" rel="noopener noreferrer">Solicitar una consulta</a>
-            <a class="btn btn--text" href="#proceso">Entender el proceso</a>
-          </div>
+  <section class="heritage-hero" aria-labelledby="heritage-title">
+    <div class="wrap heritage-hero__grid rise">
+      <div class="heritage-hero__copy">
+        <nav class="ap-breadcrumb" aria-label="Migas de pan">
+          <a href={withBase('')}>Inicio</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Herencias inmobiliarias</span>
+        </nav>
+        <h1 id="heritage-title" class="heritage-hero__title">Entender antes de <span class="accent-gold">decidir.</span></h1>
+        <p class="heritage-hero__lede">Una herencia exige ordenar el activo, las obligaciones y las alternativas antes de decidir qué protege mejor a la familia.</p>
+        <div class="heritage-hero__actions">
+          <a class="btn btn--primary btn--lg" href={booking.url} target="_blank" rel="noopener noreferrer" data-hero-primary-cta>Solicitar una consulta</a>
+          <a class="btn btn--text" href="#proceso">Entender el proceso</a>
         </div>
-        <div class="portrait hero__portrait heritage-hero__portrait">
-          <div class="portrait__frame portrait__frame--hero">
-            <Image src={despacho} alt="José María Alfaro" width={800} height={1200} format="webp" quality={75} priority />
-          </div>
-          <div class="portrait__badge portrait__badge--hero">
-            <p class="portrait__badge-num">9</p>
-            <div class="portrait__badge-rule"></div>
-            <p class="portrait__badge-label">etapas para<br />decidir mejor</p>
-          </div>
-        </div>
+        <nav class="heritage-hero__path" aria-label="Fases del proceso">
+          <p><strong>9 etapas</strong> para decidir mejor</p>
+          <ol>
+            {processChapters.map((chapter) => (
+              <li><a href={`#fase-${chapter.phase.toLowerCase()}`}>{chapter.phase}</a></li>
+            ))}
+          </ol>
+        </nav>
+      </div>
+      <div class="heritage-hero__media">
+        <MonogramSvg class="heritage-hero__monogram" traced decorative />
+        <Image class="heritage-hero__portrait" src={despacho} alt="José María Alfaro" width={800} height={1200} format="webp" quality={82} priority />
       </div>
     </div>
   </section>
 
-  <section class="section heritage-turning-point">
-    <div class="wrap heritage-turning-point__grid" data-reveal>
-      <div class="heritage-turning-point__heading">
-        <h2 class="section-head__title">Cuando una herencia es mucho más que una herencia.</h2>
-      </div>
-      <div class="heritage-turning-point__copy">
+  <section class="ap-scene ap-scene--tint">
+    <div class="wrap heritage-split">
+      <h2 class="ap-section-head__title">Cuando una herencia es mucho más que una herencia.</h2>
+      <div class="heritage-prose">
         <p>Los primeros meses pueden condicionar el resultado durante años por el impacto económico, fiscal, personal y familiar de cada decisión.</p>
         <p><strong>La información no basta.</strong> Hay que convertirla en una estrategia que permita ordenar el patrimonio, negociar con claridad y evitar que la urgencia marque el camino.</p>
       </div>
     </div>
   </section>
 
-  <section class="section heritage-route" id="proceso">
+  <section class="ap-scene" id="proceso">
     <div class="wrap">
-      <header class="heritage-section-head" data-reveal>
-        <h2 class="section-head__title">De la documentación a la decisión estratégica.</h2>
-        <div>
-          <p>Una herencia inmobiliaria no se resuelve en un único acto. Cada fase condiciona la siguiente.</p>
-        </div>
-      </header>
-
-      <div class="heritage-route__chapters">
-        {processChapters.map((chapter) => (
-          <EditorialSplit as="article" class="heritage-route__chapter" sticky data-reveal>
-            <div slot="heading" class="heritage-route__chapter-title">
-              <p>{chapter.phase}</p>
-              <h3>{chapter.title}</h3>
-            </div>
-            <ol slot="content">
-              {chapter.steps.map(([label, body]) => (
-                <li>
-                  <div><strong>{label}</strong><p>{body}</p></div>
-                </li>
-              ))}
-            </ol>
-          </EditorialSplit>
-        ))}
+      <div class="ap-section-head">
+        <h2 class="ap-section-head__title">De la documentación a la decisión estratégica.</h2>
+        <p class="ap-section-head__lede">Una herencia inmobiliaria no se resuelve en un único acto. Cada fase condiciona la siguiente.</p>
       </div>
+      {processChapters.map((chapter, chapterIndex) => (
+        <EditorialSplit as="article" class="heritage-chapter" sticky id={`fase-${chapter.phase.toLowerCase()}`}>
+          <div slot="heading">
+            <h3 class="heritage-chapter__phase">{chapter.phase}</h3>
+            <p class="heritage-chapter__title">{chapter.title}</p>
+          </div>
+          <ol slot="content" class="heritage-steps" start={chapterIndex * 3 + 1}>
+            {chapter.steps.map(([label, body], stepIndex) => (
+              <li>
+                <span class="heritage-steps__node" aria-hidden="true">{chapterIndex * 3 + stepIndex + 1}</span>
+                <strong>{label}</strong>
+                <p>{body}</p>
+              </li>
+            ))}
+          </ol>
+        </EditorialSplit>
+      ))}
     </div>
   </section>
 
-  <section class="section heritage-values">
+  <section class="ap-scene ap-scene--tint">
     <div class="wrap">
-      <div class="heritage-values__head" data-reveal>
-        <h2 class="section-head__title">El error más caro es <strong>confundir valores</strong>.</h2>
-        <div>
-          <p>La valoración es la base para decidir con claridad sobre el reparto, la adjudicación, la conservación, el alquiler o la venta.</p>
-        </div>
+      <div class="ap-section-head">
+        <h2 class="ap-section-head__title">El error más caro es <span class="accent-gold">confundir valores</span>.</h2>
+        <p class="ap-section-head__lede">La valoración es la base para decidir con claridad sobre el reparto, la adjudicación, la conservación, el alquiler o la venta.</p>
       </div>
-      <div class="heritage-values__grid" data-reveal>
+      <div class="heritage-values">
         {values.map((value) => (
-          <article>
+          <article class:list={['heritage-value', value.name === 'Valor de mercado' && 'heritage-value--reference']}>
             <h3>{value.name}</h3>
             <p>{value.text}</p>
           </article>
         ))}
       </div>
-      <p class="heritage-values__note" data-reveal>Una diferencia relevante en la valoración puede tener consecuencias patrimoniales importantes. Valorar bien no es un detalle técnico.</p>
+      <p class="heritage-values__note">Una diferencia relevante en la valoración puede tener consecuencias patrimoniales importantes. Valorar bien no es un detalle técnico.</p>
     </div>
   </section>
 
-  <section class="section heritage-strategy">
-    <EditorialSplit class="wrap heritage-strategy__grid" sticky>
-      <div slot="heading" class="heritage-strategy__heading" data-reveal>
-        <h2 class="section-head__title">No existe una respuesta universal. Existe la estrategia adecuada.</h2>
-        <p>La mejor decisión es la que protege mejor el patrimonio familiar, el momento de cada heredero y las posibilidades reales del activo.</p>
+  <section class="ap-scene">
+    <div class="wrap">
+      <div class="ap-section-head">
+        <h2 class="ap-section-head__title">No existe una respuesta universal. Existe la estrategia adecuada.</h2>
+        <p class="ap-section-head__lede">La mejor decisión es la que protege mejor el patrimonio familiar, el momento de cada heredero y las posibilidades reales del activo.</p>
       </div>
-      <div slot="content" class="heritage-strategy__list" data-reveal>
+      <div class="heritage-strategies">
         {strategies.map((strategy) => (
           <article>
             <h3>{strategy.name}</h3>
@@ -241,15 +238,15 @@ const breadcrumbs = [
           </article>
         ))}
       </div>
-    </EditorialSplit>
+    </div>
   </section>
 
-  <section class="section heritage-risks">
-    <div class="wrap heritage-risks__grid" data-reveal>
-      <div>
-        <h2 class="section-head__title">Muchos problemas no vienen de la herencia. Vienen de la decisión posterior.</h2>
+  <section class="ap-scene ap-scene--tint">
+    <div class="wrap">
+      <div class="ap-section-head">
+        <h2 class="ap-section-head__title">Muchos problemas no vienen de la herencia. Vienen de la decisión posterior.</h2>
       </div>
-      <div class="heritage-risks__groups">
+      <div class="heritage-risks">
         {riskGroups.map((group) => (
           <article>
             <h3>{group.title}</h3>
@@ -260,53 +257,40 @@ const breadcrumbs = [
     </div>
   </section>
 
-  <section class="section heritage-representation">
+  <section class="ap-scene ap-diff">
     <div class="wrap">
-      <div class="heritage-representation__intro" data-reveal>
-        <h2 class="section-head__title">Una herencia no necesita solo gestión. Necesita representación.</h2>
-        <div>
-          <span class="eyebrow">Por qué Alfaro & Partners</span>
-          <p>El asesoramiento jurídico y fiscal es imprescindible para ordenar la sucesión y cumplir las obligaciones. Aun así, muchas familias siguen necesitando una respuesta: <strong>¿cuál es la mejor decisión inmobiliaria?</strong></p>
-        </div>
+      <div class="ap-section-head">
+        <h2 class="ap-section-head__title">Una herencia no necesita solo gestión. Necesita representación.</h2>
+        <p class="ap-section-head__lede">El asesoramiento jurídico y fiscal es imprescindible para ordenar la sucesión y cumplir las obligaciones. Aun así, muchas familias siguen necesitando una respuesta: <strong>¿cuál es la mejor decisión inmobiliaria?</strong></p>
       </div>
-
-      <div class="heritage-representation__comparison surface surface--deep" data-reveal>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Intermediación</th>
-              <th scope="col">Representación</th>
-            </tr>
-          </thead>
-          <tbody>
-            {intermediationPoints.map((point, index) => (
-              <tr>
-                <td>{point}</td>
-                <td><strong>{representationPoints[index]}</strong></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div class="heritage-representation__mandate">
-          <h3>Nuestro mandato</h3>
-          <p>Nunca recomendaremos vender una vivienda si creemos que existe una alternativa mejor para los intereses de nuestro cliente.</p>
-        </div>
+      <div class="ap-diff-board">
+        <article class="ap-diff-col">
+          <h3>Intermediación</h3>
+          <ul class="ap-diff-list">{intermediationPoints.map((point) => <li>{point}</li>)}</ul>
+        </article>
+        <article class="ap-diff-col ap-diff-col--ap">
+          <h3>Representación</h3>
+          <ul class="ap-diff-list">{representationPoints.map((point) => <li>{point}</li>)}</ul>
+        </article>
       </div>
+      <blockquote class="ap-diff-quote">
+        <p>Nunca recomendaremos vender una vivienda si creemos que existe una alternativa mejor para los intereses de nuestro&nbsp;cliente.</p>
+        <footer>Nuestro mandato</footer>
+      </blockquote>
     </div>
   </section>
 
-  <section class="heritage-final-cta">
-    <div class="wrap heritage-final-cta__grid">
-      <div>
-        <span class="eyebrow">Guía completa</span>
-        <h2>¿Ha heredado una vivienda y necesita decidir con más contexto?</h2>
-      </div>
-      <div class="heritage-final-cta__content">
+  <section class="ap-scene ap-scene--tint">
+    <div class="wrap heritage-guide">
+      <Image class="heritage-guide__art" src={dossier} alt="" widths={[480, 800, 1152]} sizes="(max-width: 960px) 100vw, 560px" format="webp" quality={78} loading="lazy" />
+      <div class="heritage-guide__copy">
+        <h2 class="ap-section-head__title">¿Ha heredado una vivienda y necesita decidir con más contexto?</h2>
         <p>Descargue la guía práctica completa para revisar el proceso, los riesgos y las alternativas antes de aceptar, adjudicar, conservar, alquilar o vender.</p>
-        <div class="heritage-final-cta__actions">
-          <a class="btn btn--primary" href={withBase('downloads/guia-herencias-inmobiliarias.pdf')} download>Descargar la guía <span>PDF · 1,5 MB</span></a>
-          <a class="inheritance-insight__link" href={booking.url} target="_blank" rel="noopener noreferrer">Solicitar una consulta <Icon name="lucide:arrow-up-right" aria-hidden="true" /></a>
+        <div class="heritage-guide__actions">
+          <a class="btn btn--primary btn--lg" href={withBase('downloads/guia-herencias-inmobiliarias.pdf')} download>Descargar la guía <span>PDF · 1,5 MB</span></a>
+          <a class="btn btn--text" href={booking.url} target="_blank" rel="noopener noreferrer">Solicitar una consulta <Icon name="lucide:arrow-up-right" aria-hidden="true" /></a>
         </div>
+        <p class="heritage-guide__disclaimer">Esta guía orienta la decisión inmobiliaria y la coordinación familiar; no sustituye asesoramiento jurídico ni fiscal especializado.</p>
       </div>
     </div>
   </section>
